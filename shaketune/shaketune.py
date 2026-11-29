@@ -8,7 +8,7 @@
 #              loading of the plugin, and the registration of the tuning commands
 
 
-import importlib
+import importlib.util
 import os
 from pathlib import Path
 from typing import Callable
@@ -20,7 +20,7 @@ from .commands import (
     create_vibrations_profile,
     excitate_axis_at_freq,
 )
-from .graph_creators import GraphCreatorFactory
+from .graph_creators import GraphCreatorFactory  # light: numpy/scipy/matplotlib are only loaded in the graph process
 from .helpers.console_output import ConsoleOutput
 from .shaketune_config import ShakeTuneConfig
 from .shaketune_process import ShakeTuneProcess
@@ -148,6 +148,9 @@ class ShakeTune:
         # Ensure the output folders exist
         for f in self._st_config.get_results_subfolders():
             f.mkdir(parents=True, exist_ok=True)
+
+        # Read the version now in the background, while the printer is idle, instead of at the start of the first test
+        ShakeTuneConfig.prefetch_git_version()
 
     # ------------------------------------------------------------------------------------------
     # ------------------------------------------------------------------------------------------

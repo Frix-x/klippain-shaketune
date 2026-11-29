@@ -7,15 +7,18 @@
 # Description: Base class for creating graphs using composition-based architecture
 
 
+from __future__ import annotations
+
 import abc
 from pathlib import Path
-from typing import Optional, Type
-
-from matplotlib.figure import Figure
+from typing import TYPE_CHECKING, Any, Callable, Optional
 
 from ..helpers.accelerometer import MeasurementsManager
 from ..shaketune_config import ShakeTuneConfig
 from .base_models import Computation, PlotterStrategy
+
+if TYPE_CHECKING:
+    from matplotlib.figure import Figure  # matplotlib is only loaded in the graph process
 
 
 class GraphCreator(abc.ABC):
@@ -34,17 +37,17 @@ class GraphCreator(abc.ABC):
 
         return decorator
 
-    def __init__(
-        self, config: ShakeTuneConfig, computation_class: Type[Computation], plotter_class: Type[PlotterStrategy]
-    ):
+    def __init__(self, config: ShakeTuneConfig, computation_class: Any, plotter_class: Callable[[], PlotterStrategy]):
         self._config = config
         self._version = ShakeTuneConfig.get_git_version()
         self._type = self.__class__.graph_type
         self._folder = self._config.get_results_folder(self._type)
         self._output_target: Optional[Path] = None
 
+        # Computation and plotter classes are given as factories and only imported when the graph is created
+        # (in the dedicated Shake&Tune process), so numpy/scipy/matplotlib are not loaded into Klipper itself
         self._computation_class = computation_class
-        self._plotter = plotter_class()
+        self._plotter_factory = plotter_class
 
     @abc.abstractmethod
     def configure(self, **kwargs) -> None:
@@ -60,7 +63,7 @@ class GraphCreator(abc.ABC):
         """Create and save the graph"""
         computation = self._create_computation(measurements_manager)
         result = computation.compute()
-        fig = self._plotter.plot(result)
+        fig = self._plotter_factory().plot(result)
         self._save_figure(fig)
 
     def _save_figure(self, fig: Figure) -> None:

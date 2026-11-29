@@ -11,8 +11,6 @@
 import math
 from pathlib import Path
 
-import numpy as np
-
 # Constant used to define the standard axis direction and names
 AXIS_CONFIG = [
     {'axis': 'x', 'direction': (1, 0, 0), 'label': 'axis_X'},
@@ -45,8 +43,11 @@ def get_git_version():
     except Exception:
         return None
 
+
 # Compute natural resonant frequency and damping ratio by using the half power bandwidth method with interpolated frequencies
 def compute_mechanical_parameters(psd, freqs, min_freq=None):
+    import numpy as np  # lazy: keeps numpy out of Klipper's main process
+
     max_under_min_freq = False
 
     if min_freq is not None:
@@ -101,6 +102,8 @@ def compute_mechanical_parameters(psd, freqs, min_freq=None):
 # This find all the peaks in a curve by looking at when the derivative term goes from positive to negative
 # Then only the peaks found above a threshold are kept to avoid capturing peaks in the low amplitude noise of a signal
 def detect_peaks(data, indices, detection_threshold, relative_height_threshold=None, window_size=5, vicinity=3):
+    import numpy as np  # lazy: keeps numpy out of Klipper's main process
+
     # Smooth the curve using a moving average to avoid catching peaks everywhere in noisy signals
     kernel = np.ones(window_size) / window_size
     smoothed_data = np.convolve(data, kernel, mode='valid')
@@ -137,6 +140,8 @@ def detect_peaks(data, indices, detection_threshold, relative_height_threshold=N
 
 # The goal is to find zone outside of peaks (flat low energy zones) in a signal
 def identify_low_energy_zones(power_total, detection_threshold=0.1):
+    import numpy as np  # lazy: keeps numpy out of Klipper's main process
+
     valleys = []
 
     # Calculate the a "mean + 1/4" and standard deviation of the entire power_total

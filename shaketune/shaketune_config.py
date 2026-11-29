@@ -56,21 +56,41 @@ class ShakeTuneConfig:
         subfolders = [self._result_folder / subfolder for subfolder in RESULTS_SUBFOLDERS.values()]
         return subfolders
 
+    _git_version = None
+
     @staticmethod
     def get_git_version() -> str:
-        try:
-            from git import GitCommandError, Repo
+        # The version is read once and cached: running `git describe` (a subprocess) from inside Klipper's main
+        # process at the start of every test blocks the reactor and can contribute to "Timer too close" errors.
+        # A failed lookup ('unknown') is not cached, so a later call can retry it.
+        if ShakeTuneConfig._git_version is None:
+            version = ShakeTuneConfig._read_git_version()
+            if version == 'unknown':
+                return version
+            ShakeTuneConfig._git_version = version
+        return ShakeTuneConfig._git_version
 
-            # Get the absolute path of the script, resolving any symlinks
-            # Then get 1 times to parent dir to be at the git root folder
-            script_path = Path(__file__).resolve()
-            repo_path = script_path.parents[1]
-            repo = Repo(repo_path)
-            try:
-                version = repo.git.describe('--tags')
-            except GitCommandError:
-                version = repo.head.commit.hexsha[:7]  # If no tag is found, use the simplified commit SHA instead
-            return version
+    @staticmethod
+    def prefetch_git_version() -> None:
+        # Fill the cache in a background thread: the thread only waits on the git subprocess (GIL released),
+        # so a slow or stalled git cannot delay Klipper's startup or reactor
+        import threading
+
+        threading.Thread(target=ShakeTuneConfig.get_git_version, name='shaketune-version', daemon=True).start()
+
+    @staticmethod
+    def _read_git_version() -> str:
+        # Plain git call instead of GitPython: same result without loading GitPython into Klipper
+        import subprocess
+
+        repo_path = Path(__file__).resolve().parents[1]
+        try:
+            for cmd in (['git', 'describe', '--tags'], ['git', 'rev-parse', '--short=7', 'HEAD']):
+                # static argument list, no shell, no external input
+                res = subprocess.run(cmd, cwd=repo_path, capture_output=True, text=True, timeout=5, check=False)
+                if res.returncode == 0 and res.stdout.strip():
+                    return res.stdout.strip()
+            raise RuntimeError(res.stderr.strip() or 'git returned no version')
         except Exception as e:
             ConsoleOutput.print(f'Warning: unable to retrieve Shake&Tune version number: {e}')
             return 'unknown'

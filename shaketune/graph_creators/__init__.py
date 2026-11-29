@@ -70,17 +70,13 @@ def get_shaper_calibrate_module():
 # Import graph creators
 from .axes_map_graph_creator import AxesMapGraphCreator  # noqa: E402
 
-# Import utilities
+# Import utilities (plotting helpers are imported by the plotters themselves, only in the graph process)
 from .base_models import ComputationResult, PlotterStrategy  # noqa: E402
 from .belts_graph_creator import BeltsGraphCreator  # noqa: E402
 
 # Import main components
 from .graph_creator import GraphCreator  # noqa: E402
 from .graph_creator_factory import GraphCreatorFactory  # noqa: E402
-from .plotting_utils import AxesConfiguration  # noqa: E402
-from .plotting_utils import PeakAnnotator  # noqa: E402
-from .plotting_utils import PlottingConstants  # noqa: E402
-from .plotting_utils import SpectrogramHelper, TableHelper  # noqa: E402
 from .shaper_graph_creator import ShaperGraphCreator  # noqa: E402
 from .static_graph_creator import StaticGraphCreator  # noqa: E402
 from .vibrations_graph_creator import VibrationsGraphCreator  # noqa: E402
@@ -104,3 +100,15 @@ __all__ = [
     'process_accelerometer_data_compat',
     'find_best_shaper_compat',
 ]
+
+# Plotting helpers stay importable from this package (backward compatibility), but are only loaded on first
+# access: importing them here eagerly would pull matplotlib into Klipper's process
+_LAZY_PLOTTING_HELPERS = {'PlottingConstants', 'AxesConfiguration', 'SpectrogramHelper', 'TableHelper', 'PeakAnnotator'}
+
+
+def __getattr__(name):
+    if name in _LAZY_PLOTTING_HELPERS:
+        from . import plotting_utils
+
+        return getattr(plotting_utils, name)
+    raise AttributeError(f'module {__name__!r} has no attribute {name!r}')

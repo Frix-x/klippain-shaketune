@@ -6,14 +6,23 @@
 # File: belts_graph_creator.py
 # Description: Belts graph creator implementation
 
-from typing import Optional
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Optional
 
 from ..helpers.accelerometer import MeasurementsManager
 from ..helpers.resonance_test import testParams
 from ..shaketune_config import ShakeTuneConfig
-from .computations.belts_computation import BeltsComputation
 from .graph_creator import GraphCreator
-from .plotters.belts_plotter import BeltsPlotter
+
+if TYPE_CHECKING:
+    from .computations.belts_computation import BeltsComputation
+
+
+def _plotter():
+    from .plotters.belts_plotter import BeltsPlotter
+
+    return BeltsPlotter()
 
 
 @GraphCreator.register('belts comparison')
@@ -21,7 +30,7 @@ class BeltsGraphCreator(GraphCreator):
     """Belts graph creator using composition-based architecture"""
 
     def __init__(self, config: ShakeTuneConfig):
-        super().__init__(config, BeltsComputation, BeltsPlotter)
+        super().__init__(config, 'BeltsComputation', _plotter)
         self._kinematics: Optional[str] = None
         self._test_params: Optional[testParams] = None
         self._max_scale: Optional[int] = None
@@ -39,6 +48,8 @@ class BeltsGraphCreator(GraphCreator):
 
     def _create_computation(self, measurements_manager: MeasurementsManager) -> BeltsComputation:
         """Create the computation instance with proper configuration"""
+        from .computations.belts_computation import BeltsComputation
+
         return BeltsComputation(
             measurements=measurements_manager.get_measurements(),
             kinematics=self._kinematics,

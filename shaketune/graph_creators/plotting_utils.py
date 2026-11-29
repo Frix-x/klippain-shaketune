@@ -9,7 +9,10 @@
 from typing import List, Optional, Tuple
 
 import matplotlib
+import matplotlib.axes
+import matplotlib.colors
 import matplotlib.font_manager
+import matplotlib.table
 import matplotlib.ticker
 import numpy as np
 

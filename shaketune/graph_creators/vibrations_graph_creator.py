@@ -6,14 +6,23 @@
 # File: vibrations_graph_creator.py
 # Description: Machine vibrations graph creator implementation
 
-from typing import List, Optional
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, List, Optional
 
 from ..helpers.accelerometer import MeasurementsManager
 from ..helpers.motors_config_parser import Motor
 from ..shaketune_config import ShakeTuneConfig
-from .computations.vibrations_computation import VibrationsComputation
 from .graph_creator import GraphCreator
-from .plotters.vibrations_plotter import VibrationsPlotter
+
+if TYPE_CHECKING:
+    from .computations.vibrations_computation import VibrationsComputation
+
+
+def _plotter():
+    from .plotters.vibrations_plotter import VibrationsPlotter
+
+    return VibrationsPlotter()
 
 
 @GraphCreator.register('vibrations profile')
@@ -21,7 +30,7 @@ class VibrationsGraphCreator(GraphCreator):
     """Machine vibrations graph creator using composition-based architecture"""
 
     def __init__(self, config: ShakeTuneConfig):
-        super().__init__(config, VibrationsComputation, VibrationsPlotter)
+        super().__init__(config, 'VibrationsComputation', _plotter)
         self._kinematics: Optional[str] = None
         self._accel: Optional[float] = None
         self._motors: Optional[List[Motor]] = None
@@ -39,6 +48,8 @@ class VibrationsGraphCreator(GraphCreator):
 
     def _create_computation(self, measurements_manager: MeasurementsManager) -> VibrationsComputation:
         """Create the computation instance with proper configuration"""
+        from .computations.vibrations_computation import VibrationsComputation
+
         return VibrationsComputation(
             measurements=measurements_manager.get_measurements(),
             kinematics=self._kinematics,

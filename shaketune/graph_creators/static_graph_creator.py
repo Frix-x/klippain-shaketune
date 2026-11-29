@@ -6,13 +6,22 @@
 # File: static_graph_creator.py
 # Description: Static frequency graph creator implementation
 
-from typing import Optional
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Optional
 
 from ..helpers.accelerometer import MeasurementsManager
 from ..shaketune_config import ShakeTuneConfig
-from .computations.static_frequency_computation import StaticFrequencyComputation
 from .graph_creator import GraphCreator
-from .plotters.static_frequency_plotter import StaticFrequencyPlotter
+
+if TYPE_CHECKING:
+    from .computations.static_frequency_computation import StaticFrequencyComputation
+
+
+def _plotter():
+    from .plotters.static_frequency_plotter import StaticFrequencyPlotter
+
+    return StaticFrequencyPlotter()
 
 
 @GraphCreator.register('static frequency')
@@ -20,7 +29,7 @@ class StaticGraphCreator(GraphCreator):
     """Static frequency graph creator using composition-based architecture"""
 
     def __init__(self, config: ShakeTuneConfig):
-        super().__init__(config, StaticFrequencyComputation, StaticFrequencyPlotter)
+        super().__init__(config, 'StaticFrequencyComputation', _plotter)
         self._freq: Optional[float] = None
         self._duration: Optional[float] = None
         self._accel_per_hz: Optional[float] = None
@@ -33,6 +42,8 @@ class StaticGraphCreator(GraphCreator):
 
     def _create_computation(self, measurements_manager: MeasurementsManager) -> StaticFrequencyComputation:
         """Create the computation instance with proper configuration"""
+        from .computations.static_frequency_computation import StaticFrequencyComputation
+
         return StaticFrequencyComputation(
             measurements=measurements_manager.get_measurements(),
             freq=self._freq,
