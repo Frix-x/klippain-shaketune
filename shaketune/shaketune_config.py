@@ -56,21 +56,28 @@ class ShakeTuneConfig:
         subfolders = [self._result_folder / subfolder for subfolder in RESULTS_SUBFOLDERS.values()]
         return subfolders
 
+    _git_version = None
+
     @staticmethod
     def get_git_version() -> str:
-        try:
-            from git import GitCommandError, Repo
+        # The version is read once and cached: running `git describe` (a subprocess) from inside Klipper's main
+        # process at the start of every test blocks the reactor and can contribute to "Timer too close" errors
+        if ShakeTuneConfig._git_version is None:
+            ShakeTuneConfig._git_version = ShakeTuneConfig._read_git_version()
+        return ShakeTuneConfig._git_version
 
-            # Get the absolute path of the script, resolving any symlinks
-            # Then get 1 times to parent dir to be at the git root folder
-            script_path = Path(__file__).resolve()
-            repo_path = script_path.parents[1]
-            repo = Repo(repo_path)
-            try:
-                version = repo.git.describe('--tags')
-            except GitCommandError:
-                version = repo.head.commit.hexsha[:7]  # If no tag is found, use the simplified commit SHA instead
-            return version
+    @staticmethod
+    def _read_git_version() -> str:
+        # Plain git call instead of GitPython: same result without loading GitPython into Klipper
+        import subprocess
+
+        repo_path = Path(__file__).resolve().parents[1]
+        try:
+            for cmd in (['git', 'describe', '--tags'], ['git', 'rev-parse', '--short=7', 'HEAD']):
+                res = subprocess.run(cmd, cwd=repo_path, capture_output=True, text=True, timeout=10, check=False)
+                if res.returncode == 0 and res.stdout.strip():
+                    return res.stdout.strip()
+            raise RuntimeError(res.stderr.strip() or 'git returned no version')
         except Exception as e:
             ConsoleOutput.print(f'Warning: unable to retrieve Shake&Tune version number: {e}')
             return 'unknown'

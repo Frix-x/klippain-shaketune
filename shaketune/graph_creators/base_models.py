@@ -6,13 +6,17 @@
 # File: base_models.py
 # Description: Base data models and interfaces for graph creators
 
+from __future__ import annotations
+
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Protocol, runtime_checkable
 
-from matplotlib.figure import Figure
 
 from ..helpers.accelerometer import Measurement
+
+if TYPE_CHECKING:
+    from matplotlib.figure import Figure  # matplotlib is only loaded in the graph process
 
 
 @dataclass

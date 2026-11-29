@@ -70,17 +70,13 @@ def get_shaper_calibrate_module():
 # Import graph creators
 from .axes_map_graph_creator import AxesMapGraphCreator  # noqa: E402
 
-# Import utilities
+# Import utilities (plotting helpers are imported by the plotters themselves, only in the graph process)
 from .base_models import ComputationResult, PlotterStrategy  # noqa: E402
 from .belts_graph_creator import BeltsGraphCreator  # noqa: E402
 
 # Import main components
 from .graph_creator import GraphCreator  # noqa: E402
 from .graph_creator_factory import GraphCreatorFactory  # noqa: E402
-from .plotting_utils import AxesConfiguration  # noqa: E402
-from .plotting_utils import PeakAnnotator  # noqa: E402
-from .plotting_utils import PlottingConstants  # noqa: E402
-from .plotting_utils import SpectrogramHelper, TableHelper  # noqa: E402
 from .shaper_graph_creator import ShaperGraphCreator  # noqa: E402
 from .static_graph_creator import StaticGraphCreator  # noqa: E402
 from .vibrations_graph_creator import VibrationsGraphCreator  # noqa: E402
@@ -95,11 +91,6 @@ __all__ = [
     'VibrationsGraphCreator',
     'ComputationResult',
     'PlotterStrategy',
-    'PlottingConstants',
-    'AxesConfiguration',
-    'SpectrogramHelper',
-    'TableHelper',
-    'PeakAnnotator',
     'get_shaper_calibrate_module',
     'process_accelerometer_data_compat',
     'find_best_shaper_compat',

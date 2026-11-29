@@ -6,13 +6,22 @@
 # File: shaper_graph_creator.py
 # Description: Input shaper graph creator implementation
 
-from typing import Any, Optional
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any, Optional
 
 from ..helpers.accelerometer import MeasurementsManager
 from ..shaketune_config import ShakeTuneConfig
-from .computations.shaper_computation import ShaperComputation
 from .graph_creator import GraphCreator
-from .plotters.shaper_plotter import ShaperPlotter
+
+if TYPE_CHECKING:
+    from .computations.shaper_computation import ShaperComputation
+
+
+def _plotter():
+    from .plotters.shaper_plotter import ShaperPlotter
+
+    return ShaperPlotter()
 
 
 @GraphCreator.register('input shaper')
@@ -20,7 +29,7 @@ class ShaperGraphCreator(GraphCreator):
     """Input shaper graph creator using composition-based architecture"""
 
     def __init__(self, config: ShakeTuneConfig):
-        super().__init__(config, ShaperComputation, ShaperPlotter)
+        super().__init__(config, 'ShaperComputation', _plotter)
         self._max_smoothing: Optional[float] = None
         self._scv: float = 5.0  # Default square corner velocity
         self._test_params: Optional[Any] = None
@@ -41,6 +50,8 @@ class ShaperGraphCreator(GraphCreator):
 
     def _create_computation(self, measurements_manager: MeasurementsManager) -> ShaperComputation:
         """Create the computation instance with proper configuration"""
+        from .computations.shaper_computation import ShaperComputation
+
         return ShaperComputation(
             measurements=measurements_manager.get_measurements(),
             max_smoothing=self._max_smoothing,

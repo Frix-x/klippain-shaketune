@@ -20,8 +20,6 @@ from multiprocessing import Process, Queue, Value
 from pathlib import Path
 from typing import List, Optional, Tuple, TypedDict
 
-import numpy as np
-from zstandard import FLUSH_FRAME, ZstdCompressor, ZstdDecompressor
 
 from ..helpers.console_output import ConsoleOutput
 
@@ -65,6 +63,8 @@ class MeasurementsManager:
     # Dedicated writer process: opens the output file in binary write mode and wraps it with a Zstandard compressor
     # stream. It then continuously reads measurement objects from the queue and writes each as a JSON line
     def _writer_loop(self, output_file: Path, write_queue: Queue, is_writing: Value):
+        from zstandard import FLUSH_FRAME, ZstdCompressor  # imported in the writer process only
+
         try:
             with open(output_file, 'wb') as f:
                 cctx = ZstdCompressor(level=COMPRESSION_LEVEL)
@@ -186,6 +186,8 @@ class MeasurementsManager:
 
     # Load all the measurements from the .stdata file
     def load_from_stdata(self, filename: Path) -> List[Measurement]:
+        from zstandard import ZstdDecompressor
+
         measurements = []
         try:
             with open(filename, 'rb') as f:
@@ -203,6 +205,8 @@ class MeasurementsManager:
         return self.measurements
 
     def load_from_csvs(self, klipper_CSVs: List[Path]) -> List[Measurement]:
+        import numpy as np
+
         for logname in klipper_CSVs:
             try:
                 if logname.suffix != '.csv':
