@@ -91,7 +91,24 @@ __all__ = [
     'VibrationsGraphCreator',
     'ComputationResult',
     'PlotterStrategy',
+    'PlottingConstants',
+    'AxesConfiguration',
+    'SpectrogramHelper',
+    'TableHelper',
+    'PeakAnnotator',
     'get_shaper_calibrate_module',
     'process_accelerometer_data_compat',
     'find_best_shaper_compat',
 ]
+
+# Plotting helpers stay importable from this package (backward compatibility), but are only loaded on first
+# access: importing them here eagerly would pull matplotlib into Klipper's process
+_LAZY_PLOTTING_HELPERS = {'PlottingConstants', 'AxesConfiguration', 'SpectrogramHelper', 'TableHelper', 'PeakAnnotator'}
+
+
+def __getattr__(name):
+    if name in _LAZY_PLOTTING_HELPERS:
+        from . import plotting_utils
+
+        return getattr(plotting_utils, name)
+    raise AttributeError(f'module {__name__!r} has no attribute {name!r}')

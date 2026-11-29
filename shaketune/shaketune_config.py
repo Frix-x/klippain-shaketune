@@ -61,10 +61,22 @@ class ShakeTuneConfig:
     @staticmethod
     def get_git_version() -> str:
         # The version is read once and cached: running `git describe` (a subprocess) from inside Klipper's main
-        # process at the start of every test blocks the reactor and can contribute to "Timer too close" errors
+        # process at the start of every test blocks the reactor and can contribute to "Timer too close" errors.
+        # A failed lookup ('unknown') is not cached, so a later call can retry it.
         if ShakeTuneConfig._git_version is None:
-            ShakeTuneConfig._git_version = ShakeTuneConfig._read_git_version()
+            version = ShakeTuneConfig._read_git_version()
+            if version == 'unknown':
+                return version
+            ShakeTuneConfig._git_version = version
         return ShakeTuneConfig._git_version
+
+    @staticmethod
+    def prefetch_git_version() -> None:
+        # Fill the cache in a background thread: the thread only waits on the git subprocess (GIL released),
+        # so a slow or stalled git cannot delay Klipper's startup or reactor
+        import threading
+
+        threading.Thread(target=ShakeTuneConfig.get_git_version, name='shaketune-version', daemon=True).start()
 
     @staticmethod
     def _read_git_version() -> str:
@@ -74,7 +86,8 @@ class ShakeTuneConfig:
         repo_path = Path(__file__).resolve().parents[1]
         try:
             for cmd in (['git', 'describe', '--tags'], ['git', 'rev-parse', '--short=7', 'HEAD']):
-                res = subprocess.run(cmd, cwd=repo_path, capture_output=True, text=True, timeout=10, check=False)
+                # static argument list, no shell, no external input
+                res = subprocess.run(cmd, cwd=repo_path, capture_output=True, text=True, timeout=5, check=False)
                 if res.returncode == 0 and res.stdout.strip():
                     return res.stdout.strip()
             raise RuntimeError(res.stderr.strip() or 'git returned no version')

@@ -149,8 +149,8 @@ class ShakeTune:
         for f in self._st_config.get_results_subfolders():
             f.mkdir(parents=True, exist_ok=True)
 
-        # Read the version now, while the printer is idle, instead of at the start of the first test
-        ShakeTuneConfig.get_git_version()
+        # Read the version now in the background, while the printer is idle, instead of at the start of the first test
+        ShakeTuneConfig.prefetch_git_version()
 
     # ------------------------------------------------------------------------------------------
     # ------------------------------------------------------------------------------------------
