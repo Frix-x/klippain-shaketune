@@ -22,6 +22,10 @@ Call the `CREATE_VIBRATIONS_PROFILE` macro with the speed range you want to meas
 |TRAVEL_SPEED|120|speed in mm/s used for all the travels moves|
 |ACCEL_CHIP|None|accelerometer chip name from your Klipper config that you want to force for the test|
 
+  > **Note**:
+  >
+  > If the test stops with `Unable to obtain 'spi_transfer_response' response`, try a lower SPI speed for your accelerometer by adding `spi_speed: 500000` to its section (`[adxl345]`, `[lis2dw]`, etc.) in your Klipper config. If the error is still there, check the wiring of the accelerometer.
+
 The `CREATE_VIBRATIONS_PROFILE` macro results are constituted of a set of 6 plots. At the top of the figure you can also see all the detected motor, current and TMC driver parameters. These notes are just for reference in case you want to tinker with them and don't forget what you changed between each run of the macro.
 
 ![](../images/vibrations_example.png)
