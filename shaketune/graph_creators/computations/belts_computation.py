@@ -235,15 +235,10 @@ class BeltsComputation:
     def _mhi_lut(self, mhi: float) -> str:
         """Convert MHI value to textual description"""
         ranges = [
-            (70, 100, 'Excellent mechanical health'),
-            (55, 70, 'Good mechanical health'),
-            (45, 55, 'Acceptable mechanical health'),
-            (30, 45, 'Potential signs of a mechanical issue'),
-            (15, 30, 'Likely a mechanical issue'),
-            (0, 15, 'Mechanical issue detected'),
+            (70, 'Excellent mechanical health'),
+            (55, 'Good mechanical health'),
+            (45, 'Acceptable mechanical health'),
+            (30, 'Potential signs of a mechanical issue'),
+            (15, 'Likely a mechanical issue'),
         ]
-        mhi = np.clip(mhi, 0, 100)
-        return next(
-            (message for lower, upper, message in ranges if lower < mhi <= upper),
-            'Unknown mechanical health',
-        )
+        return next((message for lower, message in ranges if mhi > lower), 'Mechanical issue detected')
