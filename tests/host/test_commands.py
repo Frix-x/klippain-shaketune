@@ -38,6 +38,20 @@ sweeping_accel: 400
 sweeping_period: 1.2
 """
 
+LIMITED_ACCEL_CONFIG = """
+[printer]
+max_x_accel: 1000
+max_y_accel: 2000
+max_z_accel: 5000
+scale_xy_accel: True
+"""
+
+LIMITED_VELOCITY_CONFIG = """
+max_x_velocity: 20
+max_y_velocity: 20
+max_z_velocity: 500
+"""
+
 SHORT_COMMANDS = [
     'AXES_SHAPER_CALIBRATION AXIS=X FREQ_END=60 HZ_PER_SEC=5',
     'COMPARE_BELTS_RESPONSES FREQ_END=60 HZ_PER_SEC=5',
@@ -155,3 +169,29 @@ def test_sweep_with_a_zero_acceleration(run_gcode, freq_end):
     run = run_gcode('G28', command, extra_config=SWEEPING_CONFIG)
     assert_graphs(run, 1)
     assert run.peak_accels() == pytest.approx([80 * freq_end + 400], rel=0.01)
+
+
+@pytest.mark.parametrize(
+    'kinematics, command, limits',
+    [
+        ('limited_cartesian', 'AXES_SHAPER_CALIBRATION', LIMITED_ACCEL_CONFIG + LIMITED_VELOCITY_CONFIG),
+        ('limited_corexy', 'COMPARE_BELTS_RESPONSES', LIMITED_ACCEL_CONFIG),
+        ('limited_corexz', 'COMPARE_BELTS_RESPONSES', LIMITED_ACCEL_CONFIG + LIMITED_VELOCITY_CONFIG),
+    ],
+    ids=['cartesian', 'corexy', 'corexz'],
+)
+def test_axis_limits_do_not_reduce_the_excitation(run_gcode, host_dir, kinematics, command, limits):
+    if not (host_dir / f'klippy/kinematics/{kinematics}.py').exists():
+        pytest.skip(f'This host has no {kinematics} kinematics')
+    run = run_gcode(
+        'G28',
+        'REPORT_STATE',
+        f'{command} FREQ_START=5 FREQ_END=60 HZ_PER_SEC=5 ACCEL_PER_HZ=100',
+        'REPORT_STATE',
+        kinematics=kinematics,
+        extra_config=SWEEPING_CONFIG + limits,
+    )
+    assert run.returncode == 0, run.log[-3000:]
+    assert run.peak_accels() == pytest.approx([6400.0, 6400.0], rel=0.01)
+    before, after = run.reported_states()
+    assert after == before

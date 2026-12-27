@@ -10,6 +10,7 @@ import math
 from . import adxl345, bulk_sensor
 
 GRAVITY = 9806.65  # mm/s²
+AXIS_LIMITS = ('max_velocities', 'max_accels', 'max_x_accel', 'max_y_accel', 'scale_per_axis')
 BATCH_INTERVAL = 0.001  # Batch mode runs faster than real time, so motion must be collected at every reactor pause
 
 
@@ -124,6 +125,7 @@ class VirtualAccelerometer:
         limits = [
             status[name] for name in ('max_velocity', 'max_accel', 'minimum_cruise_ratio', 'square_corner_velocity')
         ]
+        limits += [getattr(toolhead.get_kinematics(), name, None) for name in AXIS_LIMITS]
         extra_axes = toolhead.get_position()[3:]
         shapers = [shaper.n for shaper in self.printer.lookup_object('input_shaper').shapers]
         gcmd.respond_info(f'STATE limits={limits} shaper_pulses={shapers} extra_axes={extra_axes}')

@@ -23,7 +23,7 @@ from collections import namedtuple
 
 from ..helpers.compat import KlipperCompatibility
 from ..helpers.console_output import ConsoleOutput
-from ..helpers.printer_state import motion_settings
+from ..helpers.printer_state import lifted_axis_limits, motion_settings
 
 PAUSE_INTERVAL = 0.25  # seconds of motion queued between two pauses
 PAUSE_DURATION = 0.01  # seconds
@@ -213,7 +213,8 @@ class ResonanceTestManager:
         toolhead = self.toolhead
         old_max_accel = toolhead.get_status(self.reactor.monotonic())['max_accel']
         with motion_settings(toolhead.printer, generator.get_max_accel()):
-            self._queue_moves(axis_direction, generator.gen_test(), old_max_accel)
+            with lifted_axis_limits(toolhead.get_kinematics()):
+                self._queue_moves(axis_direction, generator.gen_test(), old_max_accel)
 
     def _queue_moves(self, axis_direction, test_seq, old_max_accel):
         toolhead = self.toolhead
