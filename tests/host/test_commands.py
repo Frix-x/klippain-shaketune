@@ -18,6 +18,18 @@ axes_map: -x, -y, z
 i2c_bus: i2c.1
 """
 
+TMC_CONFIG = """
+[tmc5160 stepper_x]
+cs_pin: gpio24
+run_current: 0.8
+sense_resistor: 0.075
+
+[tmc5160 stepper_y]
+cs_pin: gpio25
+run_current: 1.2
+sense_resistor: 0.075
+"""
+
 EXTRA_AXIS_CONFIG = """
 [manual_stepper extra]
 step_pin: gpio21
@@ -113,6 +125,13 @@ def test_create_vibrations_profile(run_gcode, kinematics):
         kinematics=kinematics,
     )
     assert_graphs(run, 1)
+
+
+def test_motor_settings_are_read_from_the_drivers(run_gcode):
+    command = 'CREATE_VIBRATIONS_PROFILE MIN_SPEED=20 MAX_SPEED=60 SPEED_INCREMENT=20'
+    run = run_gcode('G28', command, extra_config=TMC_CONFIG)
+    assert_graphs(run, 1)
+    assert 'motors have different TMC configurations' in run.log
 
 
 @pytest.mark.parametrize('command', SHORT_COMMANDS)
