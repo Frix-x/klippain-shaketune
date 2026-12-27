@@ -60,10 +60,8 @@ def run_gcode(host_dir, tmp_path):
         process = subprocess.Popen([str(arg) for arg in args], cwd=host_dir, start_new_session=True)
         try:
             returncode = process.wait(timeout=KLIPPY_TIMEOUT)
-            leftovers = _process_group_exists(process.pid)
         finally:
-            if _process_group_exists(process.pid):
-                os.killpg(process.pid, signal.SIGKILL)
+            leftovers = _kill_process_group(process.pid)
             process.wait()
         assert not leftovers, 'processes are still running after the host exited'
         return HostRun(returncode, log_file.read_text(errors='replace'), results_folder)
@@ -71,9 +69,10 @@ def run_gcode(host_dir, tmp_path):
     return run
 
 
-def _process_group_exists(pgid):
+# Return True if there was something left to kill
+def _kill_process_group(pgid):
     try:
-        os.killpg(pgid, 0)
+        os.killpg(pgid, signal.SIGKILL)
     except ProcessLookupError:
         return False
     return True
