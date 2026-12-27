@@ -10,7 +10,7 @@ from typing import Any, List, Optional
 
 import numpy as np
 
-from ...helpers.accelerometer import Measurement
+from ...helpers.stdata import Measurement
 from ...helpers.common_func import compute_mechanical_parameters, detect_peaks
 from ...helpers.console_output import ConsoleOutput
 from ...helpers.spectrogram import compute_spectrogram

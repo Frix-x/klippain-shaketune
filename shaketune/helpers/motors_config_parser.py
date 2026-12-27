@@ -16,10 +16,16 @@ RELEVANT_TMC_REGISTERS = ['CHOPCONF', 'PWMCONF', 'COOLCONF', 'TPWMTHRS', 'TCOOLT
 
 
 class Motor:
-    def __init__(self, name: str):
+    def __init__(
+        self, name: str, registers: Optional[Dict[str, Dict[str, Any]]] = None, config: Optional[Dict[str, Any]] = None
+    ):
         self.name: str = name
-        self._registers: Dict[str, Dict[str, Any]] = {}
-        self._config: Dict[str, Any] = {}
+        self._registers: Dict[str, Dict[str, Any]] = registers if registers is not None else {}
+        self._config: Dict[str, Any] = config if config is not None else {}
+
+    # JSON compatible representation, used to give the motors to the worker process
+    def to_dict(self) -> Dict[str, Any]:
+        return {'name': self.name, 'registers': self._registers, 'config': self._config}
 
     def set_register(self, register: str, value_dict: dict) -> None:
         # First we filter out entries with a value of 0 to avoid having too much uneeded data

@@ -13,7 +13,6 @@ authors = [
 keywords = ["klipper", "input shaper", "calibration", "3d printer"]
 license = {file = "LICENSE"}
 dependencies = [
-  "GitPython==3.1.41",
   "matplotlib==3.9.4",
   "numpy==2.0.2 ; python_full_version < '3.10'",
   "numpy==2.2.2 ; python_full_version >= '3.10'",
@@ -58,4 +57,4 @@ skip-magic-trailing-comma = false
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["."]
+pythonpath = [".", "tests"]

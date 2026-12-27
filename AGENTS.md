@@ -23,12 +23,16 @@ shaketune/
   __init__.py             load_config(), the entry point called by the host
   shaketune.py            config options, command registration, web interface macros
   shaketune_config.py     settings and result folders
-  shaketune_process.py    runs the graph generation in a child process
+  worker_client.py        host side of the worker process
+  worker.py               worker process: saves the samples, then creates the graph
   dummy_macros.cfg        macros injected so that commands appear in Mainsail and Fluidd
   cli.py                  offline graph generation
   commands/               one file per command: parameters, movements, recording
   helpers/
-    accelerometer.py      recording, .stdata reading and writing
+    recorder.py           streams accelerometer samples from the host to the worker
+    worker_protocol.py    messages sent by the host to the worker
+    stdata.py             .stdata and CSV files
+    printer_state.py      changes motion settings during a test and restores them
     resonance_test.py     vibration sequences and their execution
     compat.py             differences between host versions
     motors_config_parser.py  TMC driver settings
@@ -44,21 +48,33 @@ install.sh                installer run by users on their printer
 
 ## How a command runs
 
-1. The host calls the command handler in `shaketune.py`, which creates a graph creator and a `ShakeTuneProcess`.
-2. The function in `commands/` reads the parameters, prepares the printer, and moves the toolhead while `Accelerometer` records.
-3. `MeasurementsManager` sends the measurements to a writer process, which stores them in a `.stdata` file.
-4. `ShakeTuneProcess` starts a low-priority child process that loads the file, runs the computation, plots the result, and saves a PNG.
-5. The command waits for that process through the host's reactor.
+Two processes share the work, so that the host does as little as possible:
+
+```
+Host process                                    Worker process (one per graph)
+  command: moves the toolhead                     python -m shaketune.worker
+  Recorder: takes samples from the host   ------> writes them to a .stdata file
+            accelerometer every 0.25 s    stdin   once recorded, computes and plots the graph
+  WorkerClient: prints to the console     <------ messages and errors
+                                          stdout
+```
+
+1. The host calls the command handler in `shaketune.py`, which calls the function in `commands/` with a `start_worker` callable.
+2. The command reads its parameters, starts a worker, and moves the toolhead inside `with recorder.record(name):` blocks.
+3. `worker.create_graph(**options)` ends the recording. The options are passed to `configure()` of the graph creator, so they must be JSON compatible.
+4. The worker loads the file, runs the computation, plots the result, saves a PNG, and deletes old results. The command waits for it through the host's reactor.
+
+The worker is a new Python process, not a fork, so it shares neither memory nor open files with the host. It imports NumPy and Matplotlib only after the recording, and runs at the lowest priority. When its input closes before the end of the recording, the host is gone: it deletes its temporary file and exits.
 
 A `.stdata` file is a Zstandard-compressed text file with one JSON object per line: `{"name": ..., "samples": [[time, x, y, z], ...]}`. Measurement names carry information that computations parse, such as the axis, belt, angle or speed.
 
 ## Rules that matter
 
 - **Never block the host.** Its reactor is a single-threaded event loop that schedules motor steps ahead of time. A stall of a few hundred milliseconds during a movement can shut the printer down with "Timer too close". Wait with `reactor.pause()`, never `time.sleep()` or a blocking read.
-- **Keep the host process light.** Heavy computation, plotting, compression and disk writes belong in a child process. Avoid keeping many Python objects alive in the host: garbage collection has to go through them, which causes stalls.
+- **Keep the host process light.** Heavy computation, plotting, compression and disk writes belong in the worker. Do not import NumPy, Matplotlib or `zstandard` in modules loaded by the host. Do not accumulate Python objects in the host either: garbage collection has to go through them, which causes stalls.
 - **Support both hosts.** Every change must work on current Klipper and Kalico, and on the versions listed in `.github/workflows/test.yml`.
-- **Leave the printer as it was found.** Restore velocity limits and input shaping after a test, including after an error.
-- **Raise host errors for user mistakes.** Use `gcmd.error()`. Any other exception raised in a command shuts the printer down.
+- **Leave the printer as it was found.** Use `motion_settings()` to change velocity limits or input shaping, as it restores them even after an error.
+- **Raise host errors for user mistakes.** Use `gcmd.error()` or `printer.command_error()`. Any other exception raised in a command shuts the printer down.
 - **Keep `.stdata` files readable.** Files recorded with older versions must still load.
 
 ## Host compatibility

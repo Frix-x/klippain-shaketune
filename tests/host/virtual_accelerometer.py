@@ -3,6 +3,7 @@
 # File: virtual_accelerometer.py
 # Description: Test-only Klipper module that emulates an accelerometer in batch mode. It reads the planned
 #              toolhead motion and returns the response of a machine with one known resonance per axis.
+#              It also adds commands to check the state of the printer from the tests.
 
 import math
 
@@ -61,6 +62,9 @@ class VirtualAccelerometer:
         self._sample_count = 0
         self._start_time = 0.0
         self._velocity = (0.0, 0.0, 0.0)
+        gcode = self.printer.lookup_object('gcode')
+        gcode.register_command('REPORT_STATE', self.cmd_REPORT_STATE)
+        gcode.register_command('EXPECT_ERROR', self.cmd_EXPECT_ERROR)
         self.batch_bulk = bulk_sensor.BatchBulkHelper(
             self.printer, self._process_batch, self._start_measurements, batch_interval=BATCH_INTERVAL
         )
@@ -108,6 +112,24 @@ class VirtualAccelerometer:
                 self._sample_count += 1
                 samples.append((sample_time, accel[0], accel[1], accel[2] + GRAVITY))
         return {'data': samples, 'errors': 0, 'overflows': 0} if samples else {}
+
+    # Print what a test must leave unchanged
+    def cmd_REPORT_STATE(self, gcmd):
+        status = self.printer.lookup_object('toolhead').get_status(self.printer.get_reactor().monotonic())
+        limits = [
+            status[name] for name in ('max_velocity', 'max_accel', 'minimum_cruise_ratio', 'square_corner_velocity')
+        ]
+        shapers = [shaper.n for shaper in self.printer.lookup_object('input_shaper').shapers]
+        gcmd.respond_info(f'STATE limits={limits} shaper_pulses={shapers}')
+
+    # Run a Shake&Tune command that must fail. The host would stop at the first error if it was called directly
+    def cmd_EXPECT_ERROR(self, gcmd):
+        try:
+            getattr(self.printer.lookup_object('shaketune'), f'cmd_{gcmd.get("COMMAND")}')(gcmd)
+        except self.printer.command_error as e:
+            gcmd.respond_info(f'EXPECTED ERROR: {e}')
+            return
+        raise gcmd.error('The command was expected to fail')
 
 
 def load_config(config):

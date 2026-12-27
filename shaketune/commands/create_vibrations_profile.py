@@ -10,17 +10,16 @@
 
 
 import math
-from datetime import datetime
+from typing import Callable
 
-from ..helpers.accelerometer import Accelerometer, MeasurementsManager
 from ..helpers.console_output import ConsoleOutput
 from ..helpers.motors_config_parser import MotorsConfigParser
-from ..shaketune_process import ShakeTuneProcess
+from ..helpers.printer_state import motion_settings
+from ..helpers.recorder import Recorder, find_axis_accelerometer
+from ..worker_client import WorkerClient
 
 
-def create_vibrations_profile(gcmd, config, st_process: ShakeTuneProcess) -> None:
-    date = datetime.now().strftime('%Y%m%d_%H%M%S')
-
+def create_vibrations_profile(gcmd, config, start_worker: Callable[..., WorkerClient]) -> None:
     size = gcmd.get_float('SIZE', default=100.0, minval=50.0)
     z_height = gcmd.get_float('Z_HEIGHT', default=20.0)
     min_speed = gcmd.get_float('MIN_SPEED', default=2.0, minval=1.0)
@@ -42,7 +41,6 @@ def create_vibrations_profile(gcmd, config, st_process: ShakeTuneProcess) -> Non
         )
 
     printer = config.get_printer()
-    gcode = printer.lookup_object('gcode')
     toolhead = printer.lookup_object('toolhead')
     input_shaper = printer.lookup_object('input_shaper', None)
     systime = printer.get_reactor().monotonic()
@@ -62,104 +60,80 @@ def create_vibrations_profile(gcmd, config, st_process: ShakeTuneProcess) -> Non
         )
     ConsoleOutput.print(f'{motors_config_parser.kinematics.upper()} kinematics mode')
 
-    toolhead_info = toolhead.get_status(systime)
-    old_accel = toolhead_info['max_accel']
-    old_sqv = toolhead_info['square_corner_velocity']
-
-    # set the wanted acceleration values
-    if 'minimum_cruise_ratio' in toolhead_info:  # minimum_cruise_ratio found: Klipper >= v0.12.0-239
-        old_mcr = toolhead_info['minimum_cruise_ratio']
-        gcode.run_script_from_command(
-            f'SET_VELOCITY_LIMIT ACCEL={accel} MINIMUM_CRUISE_RATIO=0 SQUARE_CORNER_VELOCITY=5.0'
-        )
-    else:  # minimum_cruise_ratio not found: Klipper < v0.12.0-239
-        old_mcr = None
-        gcode.run_script_from_command(f'SET_VELOCITY_LIMIT ACCEL={accel} SQUARE_CORNER_VELOCITY=5.0')
-
     kin_info = toolhead.kin.get_status(systime)
     mid_x = (kin_info['axis_minimum'].x + kin_info['axis_maximum'].x) / 2
     mid_y = (kin_info['axis_minimum'].y + kin_info['axis_maximum'].y) / 2
     X, Y, _, E = toolhead.get_position()
 
-    # Going to the start position
-    toolhead.move([X, Y, z_height, E], feedrate_travel / 10)
-    toolhead.move([mid_x - 15, mid_y - 15, z_height, E], feedrate_travel)
-    toolhead.dwell(0.5)
-
-    creator = st_process.get_graph_creator()
-    filename = creator.get_folder() / f'{creator.get_type().replace(" ", "")}_{date}'
-    measurements_manager = MeasurementsManager(st_process.get_st_config().chunk_size, printer.get_reactor(), filename)
-
     nb_speed_samples = int((max_speed - min_speed) / speed_increment + 1)
-    for curr_angle in main_angles:
-        ConsoleOutput.print(f'-> Measuring angle: {curr_angle} degrees...')
-        radian_angle = math.radians(curr_angle)
+    with start_worker() as worker:
+        # The input shaper stays enabled as the goal is to measure the machine as it is during a print
+        with motion_settings(printer, accel, square_corner_velocity=5.0, disable_input_shaper=False):
+            # Going to the start position
+            toolhead.move([X, Y, z_height, E], feedrate_travel / 10)
+            toolhead.move([mid_x - 15, mid_y - 15, z_height, E], feedrate_travel)
+            toolhead.dwell(0.5)
 
-        # Map angles to accelerometer axes and default to 'xy' if angle is not 0 or 90 degrees
-        # and then find the best accelerometer chip for the current angle if not manually specified
-        angle_to_axis = {0: 'x', 90: 'y'}
-        accel_axis = angle_to_axis.get(curr_angle, 'xy')
-        current_accel_chip = accel_chip  # to retain the manually specified chip
-        if current_accel_chip is None:
-            current_accel_chip = Accelerometer.find_axis_accelerometer(printer, accel_axis)
-        k_accelerometer = printer.lookup_object(current_accel_chip, None)
-        if k_accelerometer is None:
-            raise gcmd.error(f'Accelerometer [{current_accel_chip}] not found!')
-        ConsoleOutput.print(f'Accelerometer chip used for this angle: [{current_accel_chip}]')
-        accelerometer = Accelerometer(k_accelerometer, printer.get_reactor())
+            for curr_angle in main_angles:
+                ConsoleOutput.print(f'-> Measuring angle: {curr_angle} degrees...')
+                radian_angle = math.radians(curr_angle)
 
-        # Sweep the speed range to record the vibrations at different speeds
-        for curr_speed_sample in range(nb_speed_samples):
-            curr_speed = min_speed + curr_speed_sample * speed_increment
-            ConsoleOutput.print(f'Current speed: {curr_speed} mm/s')
+                # Map angles to accelerometer axes and default to 'xy' if angle is not 0 or 90 degrees
+                # and then find the best accelerometer chip for the current angle if not manually specified
+                angle_to_axis = {0: 'x', 90: 'y'}
+                accel_axis = angle_to_axis.get(curr_angle, 'xy')
+                current_accel_chip = accel_chip  # to retain the manually specified chip
+                if current_accel_chip is None:
+                    current_accel_chip = find_axis_accelerometer(printer, accel_axis)
+                k_accelerometer = printer.lookup_object(current_accel_chip, None)
+                if k_accelerometer is None:
+                    raise gcmd.error(f'Accelerometer [{current_accel_chip}] not found!')
+                ConsoleOutput.print(f'Accelerometer chip used for this angle: [{current_accel_chip}]')
+                recorder = Recorder(printer, k_accelerometer, worker)
 
-            # Reduce the segments length for the lower speed range (0-100mm/s). The minimum length is 1/3 of the SIZE and is gradually increased
-            # to the nominal SIZE at 100mm/s. No further size changes are made above this speed. The goal is to ensure that the print head moves
-            # enough to collect enough data for vibration analysis, without doing unnecessary distance to save time. At higher speeds, the full
-            # segments lengths are used because the head moves faster and travels more distance in the same amount of time and we want enough data
-            if curr_speed < 100:
-                segment_length_multiplier = 1 / 5 + 4 / 5 * curr_speed / 100
-            else:
-                segment_length_multiplier = 1
+                # Sweep the speed range to record the vibrations at different speeds
+                for curr_speed_sample in range(nb_speed_samples):
+                    curr_speed = min_speed + curr_speed_sample * speed_increment
+                    ConsoleOutput.print(f'Current speed: {curr_speed} mm/s')
 
-            # Calculate angle coordinates using trigonometry and length multiplier and move to start point
-            dX = (size / 2) * math.cos(radian_angle) * segment_length_multiplier
-            dY = (size / 2) * math.sin(radian_angle) * segment_length_multiplier
-            toolhead.move([mid_x - dX, mid_y - dY, z_height, E], feedrate_travel)
+                    # Reduce the segments length for the lower speed range (0-100mm/s). The minimum length is 1/3 of the SIZE and is gradually increased
+                    # to the nominal SIZE at 100mm/s. No further size changes are made above this speed. The goal is to ensure that the print head moves
+                    # enough to collect enough data for vibration analysis, without doing unnecessary distance to save time. At higher speeds, the full
+                    # segments lengths are used because the head moves faster and travels more distance in the same amount of time and we want enough data
+                    if curr_speed < 100:
+                        segment_length_multiplier = 1 / 5 + 4 / 5 * curr_speed / 100
+                    else:
+                        segment_length_multiplier = 1
 
-            # Adjust the number of back and forth movements based on speed to also save time on lower speed range
-            # 3 movements are done by default, reduced to 2 between 150-250mm/s and to 1 under 150mm/s.
-            movements = 3
-            if curr_speed < 150:
-                movements = 1
-            elif curr_speed < 250:
-                movements = 2
+                    # Calculate angle coordinates using trigonometry and length multiplier and move to start point
+                    dX = (size / 2) * math.cos(radian_angle) * segment_length_multiplier
+                    dY = (size / 2) * math.sin(radian_angle) * segment_length_multiplier
+                    toolhead.move([mid_x - dX, mid_y - dY, z_height, E], feedrate_travel)
 
-            # Back and forth movements to record the vibrations at constant speed in both direction
-            name = f'vib_an{curr_angle:.2f}sp{curr_speed:.2f}'.replace('.', '_')
-            accelerometer.start_recording(measurements_manager, name=name, append_time=True)
-            for _ in range(movements):
-                toolhead.move([mid_x + dX, mid_y + dY, z_height, E], curr_speed)
-                toolhead.move([mid_x - dX, mid_y - dY, z_height, E], curr_speed)
-            accelerometer.stop_recording()
+                    # Adjust the number of back and forth movements based on speed to also save time on lower speed range
+                    # 3 movements are done by default, reduced to 2 between 150-250mm/s and to 1 under 150mm/s.
+                    movements = 3
+                    if curr_speed < 150:
+                        movements = 1
+                    elif curr_speed < 250:
+                        movements = 2
 
-            toolhead.dwell(0.3)
-            toolhead.wait_moves()
+                    # Back and forth movements to record the vibrations at constant speed in both direction
+                    name = f'vib_an{curr_angle:.2f}sp{curr_speed:.2f}'.replace('.', '_')
+                    with recorder.record(name):
+                        for _ in range(movements):
+                            toolhead.move([mid_x + dX, mid_y + dY, z_height, E], curr_speed)
+                            toolhead.move([mid_x - dX, mid_y - dY, z_height, E], curr_speed)
 
-        # Restore the previous acceleration values
-    if old_mcr is not None:  # minimum_cruise_ratio found: Klipper >= v0.12.0-239
-        gcode.run_script_from_command(
-            f'SET_VELOCITY_LIMIT ACCEL={old_accel} MINIMUM_CRUISE_RATIO={old_mcr} SQUARE_CORNER_VELOCITY={old_sqv}'
+                    toolhead.dwell(0.3)
+                    toolhead.wait_moves()
+        toolhead.wait_moves()
+
+        # Run post-processing
+        ConsoleOutput.print('Machine vibrations profile generation...')
+        ConsoleOutput.print('This may take some time (5-8min)')
+        worker.create_graph(
+            kinematics=motors_config_parser.kinematics,
+            accel=accel,
+            motors=[motor.to_dict() for motor in motors_config_parser.get_motors()],
         )
-    else:  # minimum_cruise_ratio not found: Klipper < v0.12.0-239
-        gcode.run_script_from_command(f'SET_VELOCITY_LIMIT ACCEL={old_accel} SQUARE_CORNER_VELOCITY={old_sqv}')
-    toolhead.wait_moves()
-
-    # Run post-processing
-    ConsoleOutput.print('Machine vibrations profile generation...')
-    ConsoleOutput.print('This may take some time (5-8min)')
-    creator.configure(motors_config_parser.kinematics, accel, motors_config_parser.get_motors())
-    creator.define_output_target(filename)
-    measurements_manager.save_stdata()
-    st_process.run(filename)
-    st_process.wait_for_completion()

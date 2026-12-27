@@ -12,7 +12,7 @@ from typing import Any, Dict, List, Optional, Protocol, runtime_checkable
 
 from matplotlib.figure import Figure
 
-from ..helpers.accelerometer import Measurement
+from ..helpers.stdata import Measurement
 
 
 @dataclass

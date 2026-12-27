@@ -8,20 +8,17 @@
 #              The script performs resonance tests along specified axes, starts and stops measurements, and generates graphs
 #              for each axis to analyze the collected data.
 
-from datetime import datetime
+from typing import Callable
 
-from ..helpers.accelerometer import Accelerometer, MeasurementsManager
-from ..helpers.common_func import AXIS_CONFIG
 from ..helpers.compat import KlipperCompatibility
 from ..helpers.console_output import ConsoleOutput
 from ..helpers.motors_config_parser import MotorsConfigParser
-from ..helpers.resonance_test import vibrate_axis
-from ..shaketune_process import ShakeTuneProcess
+from ..helpers.recorder import Recorder, find_axis_accelerometer
+from ..helpers.resonance_test import AXIS_CONFIG, vibrate_axis
+from ..worker_client import WorkerClient
 
 
-def compare_belts_responses(gcmd, klipper_config, st_process: ShakeTuneProcess) -> None:
-    date = datetime.now().strftime('%Y%m%d_%H%M%S')
-
+def compare_belts_responses(gcmd, klipper_config, start_worker: Callable[..., WorkerClient]) -> None:
     printer = klipper_config.get_printer()
     toolhead = printer.lookup_object('toolhead')
     res_tester = printer.lookup_object('resonance_tester')
@@ -51,18 +48,16 @@ def compare_belts_responses(gcmd, klipper_config, st_process: ShakeTuneProcess) 
 
     gcode = printer.lookup_object('gcode')
 
-    max_accel = max_freq * accel_per_hz
-
     motors_config_parser = MotorsConfigParser(klipper_config, motors=None)
     if motors_config_parser.kinematics in {'corexy', 'limited_corexy'}:
         filtered_config = [a for a in AXIS_CONFIG if a['axis'] in ('a', 'b')]
         if accel_chip is None:
-            accel_chip = Accelerometer.find_axis_accelerometer(printer, 'xy')
+            accel_chip = find_axis_accelerometer(printer, 'xy')
     elif motors_config_parser.kinematics in {'corexz', 'limited_corexz'}:
         filtered_config = [a for a in AXIS_CONFIG if a['axis'] in ('corexz_x', 'corexz_z')]
         # For CoreXZ kinematics, we can use the X axis accelerometer as most of the time they are moving bed printers
         if accel_chip is None:
-            accel_chip = Accelerometer.find_axis_accelerometer(printer, 'x')
+            accel_chip = find_axis_accelerometer(printer, 'x')
     else:
         raise gcmd.error(f'CoreXY and CoreXZ kinematics required, {motors_config_parser.kinematics} found')
     ConsoleOutput.print(f'{motors_config_parser.kinematics.upper()} kinematics mode')
@@ -74,7 +69,6 @@ def compare_belts_responses(gcmd, klipper_config, st_process: ShakeTuneProcess) 
     k_accelerometer = printer.lookup_object(accel_chip, None)
     if k_accelerometer is None:
         raise gcmd.error('User provided ACCEL_CHIP parameter is not valid!')
-    accelerometer = Accelerometer(k_accelerometer, printer.get_reactor())
 
     # Move to the starting point
     if len(test_points) > 1:
@@ -96,65 +90,32 @@ def compare_belts_responses(gcmd, klipper_config, st_process: ShakeTuneProcess) 
             z = z_height
         point = (x, y, z)
 
-    # set the needed acceleration values for the test
-    toolhead_info = toolhead.get_status(systime)
-    old_accel = toolhead_info['max_accel']
-    if 'minimum_cruise_ratio' in toolhead_info:  # minimum_cruise_ratio found: Klipper >= v0.12.0-239
-        old_mcr = toolhead_info['minimum_cruise_ratio']
-        gcode.run_script_from_command(f'SET_VELOCITY_LIMIT ACCEL={max_accel} MINIMUM_CRUISE_RATIO=0')
-    else:  # minimum_cruise_ratio not found: Klipper < v0.12.0-239
-        old_mcr = None
-        gcode.run_script_from_command(f'SET_VELOCITY_LIMIT ACCEL={max_accel}')
+    with start_worker() as worker:
+        recorder = Recorder(printer, k_accelerometer, worker)
 
-    # Deactivate input shaper if it is active to get raw movements
-    input_shaper = printer.lookup_object('input_shaper', None)
-    if input_shaper is not None:
-        input_shaper.disable_shaping()
-    else:
-        input_shaper = None
+        # Run the test for each axis
+        for config in filtered_config:
+            toolhead.manual_move(point, feedrate_travel)
+            toolhead.dwell(0.5)
+            toolhead.wait_moves()
 
-    creator = st_process.get_graph_creator()
-    filename = creator.get_folder() / f'{creator.get_type().replace(" ", "")}_{date}'
-    measurements_manager = MeasurementsManager(st_process.get_st_config().chunk_size, printer.get_reactor(), filename)
+            ConsoleOutput.print(f'Measuring {config["label"]}...')
+            with recorder.record(config['label']):
+                test_params = vibrate_axis(
+                    toolhead,
+                    gcode,
+                    config['direction'],
+                    min_freq,
+                    max_freq,
+                    hz_per_sec,
+                    accel_per_hz,
+                    res_tester,
+                    klipper_config,
+                )
+            toolhead.dwell(0.5)
+            toolhead.wait_moves()
 
-    # Run the test for each axis
-    for config in filtered_config:
-        toolhead.manual_move(point, feedrate_travel)
-        toolhead.dwell(0.5)
-        toolhead.wait_moves()
-
-        ConsoleOutput.print(f'Measuring {config["label"]}...')
-        accelerometer.start_recording(measurements_manager, name=config['label'], append_time=True)
-        test_params = vibrate_axis(
-            toolhead,
-            gcode,
-            config['direction'],
-            min_freq,
-            max_freq,
-            hz_per_sec,
-            accel_per_hz,
-            res_tester,
-            klipper_config,
-        )
-        accelerometer.stop_recording()
-        toolhead.dwell(5)  # Wait 5 seconds to let the printer settle down (needed for low power hosts computers)
-        toolhead.wait_moves()
-
-    # Re-enable the input shaper if it was active
-    if input_shaper is not None:
-        input_shaper.enable_shaping()
-
-    # Restore the previous acceleration values
-    if old_mcr is not None:  # minimum_cruise_ratio found: Klipper >= v0.12.0-239
-        gcode.run_script_from_command(f'SET_VELOCITY_LIMIT ACCEL={old_accel} MINIMUM_CRUISE_RATIO={old_mcr}')
-    else:  # minimum_cruise_ratio not found: Klipper < v0.12.0-239
-        gcode.run_script_from_command(f'SET_VELOCITY_LIMIT ACCEL={old_accel}')
-
-    # Run post-processing
-    ConsoleOutput.print('Belts comparative frequency profile generation...')
-    ConsoleOutput.print('This may take some time (1-3min)')
-    creator.configure(motors_config_parser.kinematics, test_params, max_scale)
-    creator.define_output_target(filename)
-    measurements_manager.save_stdata()
-    st_process.run(filename)
-    st_process.wait_for_completion()
+        # Run post-processing
+        ConsoleOutput.print('Belts comparative frequency profile generation...')
+        ConsoleOutput.print('This may take some time (1-3min)')
+        worker.create_graph(kinematics=motors_config_parser.kinematics, test_params=test_params, max_scale=max_scale)

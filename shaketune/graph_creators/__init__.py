@@ -7,9 +7,9 @@
 # Description: Imports various graph creator classes for the Shake&Tune package.
 
 import inspect
-import os
 import sys
-
+from pathlib import Path
+from typing import Any, Dict, List, Optional
 
 # Klipper API compatibility detection cache
 _klipper_api_cache = {}
@@ -58,12 +58,10 @@ def find_best_shaper_compat(shaper_calibrate, *args, **kwargs):
     return _normalize_find_best_shaper_result(result)
 
 
+# Use the shaper calibration code of the host. Its extras folder is a standalone package on every host
 def get_shaper_calibrate_module():
-    if os.environ.get('SHAKETUNE_IN_CLI') != '1':
-        from ... import shaper_calibrate, shaper_defs
-    else:
-        shaper_calibrate = sys.modules['shaper_calibrate']
-        shaper_defs = sys.modules['shaper_defs']
+    from extras import shaper_calibrate, shaper_defs
+
     return shaper_calibrate.ShaperCalibrate(printer=None), shaper_defs
 
 
@@ -84,8 +82,29 @@ from .plotting_utils import SpectrogramHelper, TableHelper  # noqa: E402
 from .shaper_graph_creator import ShaperGraphCreator  # noqa: E402
 from .static_graph_creator import StaticGraphCreator  # noqa: E402
 from .vibrations_graph_creator import VibrationsGraphCreator  # noqa: E402
+from ..helpers.stdata import Measurement  # noqa: E402
+from ..shaketune_config import ShakeTuneConfig  # noqa: E402
+
+
+# Create a graph and save it to the output path. The klippy folder is only needed by graphs using the host's code
+def create_graph(
+    graph_type: str,
+    config: ShakeTuneConfig,
+    output: Path,
+    measurements: List[Measurement],
+    options: Dict[str, Any],
+    klippy_dir: Optional[Path] = None,
+) -> None:
+    if klippy_dir is not None:
+        sys.path.append(str(klippy_dir))
+    graph_creator = GraphCreatorFactory.create_graph_creator(graph_type, config)
+    graph_creator.configure(**options)
+    graph_creator.define_output_target(output)
+    graph_creator.create_graph(measurements)
+
 
 __all__ = [
+    'create_graph',
     'GraphCreator',
     'GraphCreatorFactory',
     'AxesMapGraphCreator',

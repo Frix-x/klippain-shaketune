@@ -13,7 +13,7 @@ from typing import List, Optional, Tuple
 
 import numpy as np
 
-from ...helpers.accelerometer import Measurement
+from ...helpers.stdata import Measurement
 from ...helpers.common_func import compute_mechanical_parameters, detect_peaks, identify_low_energy_zones
 from ...helpers.console_output import ConsoleOutput
 from ...helpers.motors_config_parser import Motor

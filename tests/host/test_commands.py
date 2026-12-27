@@ -4,8 +4,8 @@ import numpy as np
 import pytest
 from conftest import RESONANCE_X, RESONANCE_Y
 
-from shaketune.helpers.accelerometer import MeasurementsManager
 from shaketune.helpers.spectrogram import compute_spectrogram
+from shaketune.helpers.stdata import load_stdata
 
 FREQ_TOLERANCE = 2.0  # Hz, slightly more than the width of a frequency bin
 
@@ -27,7 +27,7 @@ def assert_graphs(run, expected_count):
 
 
 def dominant_frequency(stdata_file, axis):
-    samples = np.asarray(MeasurementsManager(10).load_from_stdata(stdata_file)[0]['samples'])
+    samples = load_stdata(stdata_file)[0]['samples']
     samples[:, [column for column in (1, 2, 3) if column != 1 + 'xyz'.index(axis)]] = 0.0
     pdata, _, freqs = compute_spectrogram(samples)
     psd = pdata.mean(axis=1)
@@ -83,8 +83,24 @@ def test_create_vibrations_profile(run_gcode, kinematics):
         'CREATE_VIBRATIONS_PROFILE MIN_SPEED=20 MAX_SPEED=60 SPEED_INCREMENT=20',
     ],
 )
-def test_velocity_limits_are_restored(run_gcode, command):
-    run = run_gcode('G28', 'REPORT_LIMITS', command, 'REPORT_LIMITS')
+def test_printer_state_is_restored(run_gcode, command):
+    run = run_gcode('G28', 'REPORT_STATE', command, 'REPORT_STATE')
     assert run.returncode == 0, run.log[-3000:]
-    before, after = run.reported_limits()
+    before, after = run.reported_states()
     assert after == before
+
+
+@pytest.mark.parametrize(
+    'command',
+    [
+        'AXES_SHAPER_CALIBRATION AXIS=X FREQ_START=1 FREQ_END=5 ACCEL_PER_HZ=5000',
+        'CREATE_VIBRATIONS_PROFILE MIN_SPEED=20 MAX_SPEED=150 SPEED_INCREMENT=20 SIZE=400',
+    ],
+)
+def test_printer_state_is_restored_after_an_error(run_gcode, command):
+    run = run_gcode('G28', 'REPORT_STATE', f'EXPECT_ERROR COMMAND={command}', 'REPORT_STATE')
+    assert run.returncode == 0, run.log[-3000:]
+    assert 'EXPECTED ERROR: Move out of range' in run.log
+    before, after = run.reported_states()
+    assert after == before
+    assert run.results('') == [folder for folder in run.results('') if folder.is_dir()]

@@ -23,6 +23,17 @@ from collections import namedtuple
 
 from ..helpers.compat import KlipperCompatibility
 from ..helpers.console_output import ConsoleOutput
+from ..helpers.printer_state import motion_settings
+
+# Constant used to define the standard axis direction and names
+AXIS_CONFIG = [
+    {'axis': 'x', 'direction': (1, 0, 0), 'label': 'axis_X'},
+    {'axis': 'y', 'direction': (0, 1, 0), 'label': 'axis_Y'},
+    {'axis': 'a', 'direction': (1, -1, 0), 'label': 'belt_A'},
+    {'axis': 'b', 'direction': (1, 1, 0), 'label': 'belt_B'},
+    {'axis': 'corexz_x', 'direction': (1, 0, 1), 'label': 'belt_X'},
+    {'axis': 'corexz_z', 'direction': (-1, 0, 1), 'label': 'belt_Z'},
+]
 
 testParams = namedtuple(
     'testParams', ['mode', 'min_freq', 'max_freq', 'accel_per_hz', 'hz_per_sec', 'sweeping_accel', 'sweeping_period']
@@ -202,29 +213,15 @@ class ResonanceTestManager:
 
     def _run_test_sequence(self, axis_direction, test_seq):
         toolhead = self.toolhead
-        gcode = self.gcode
-        reactor = self.reactor
-        systime = reactor.monotonic()
-        toolhead_info = toolhead.get_status(systime)
-        X, Y, Z, E = toolhead.get_position()
-
-        old_max_accel = toolhead_info['max_accel']
-
-        # Set velocity limits
+        old_max_accel = toolhead.get_status(self.reactor.monotonic())['max_accel']
         max_accel = max(abs(a) for _, a, _ in test_seq) if test_seq else old_max_accel
-        if 'minimum_cruise_ratio' in toolhead_info:  # minimum_cruise_ratio found: Klipper >= v0.12.0-239
-            old_mcr = toolhead_info['minimum_cruise_ratio']
-            gcode.run_script_from_command(f'SET_VELOCITY_LIMIT ACCEL={max_accel} MINIMUM_CRUISE_RATIO=0')
-        else:  # minimum_cruise_ratio not found: Klipper < v0.12.0-239
-            old_mcr = None
-            gcode.run_script_from_command(f'SET_VELOCITY_LIMIT ACCEL={max_accel}')
+        with motion_settings(toolhead.printer, max_accel):
+            self._queue_moves(axis_direction, test_seq, old_max_accel)
 
-        # Disable input shaper if present
-        input_shaper = self.toolhead.printer.lookup_object('input_shaper', None)
-        if input_shaper is not None:
-            input_shaper.disable_shaping()
-            ConsoleOutput.print('Disabled [input_shaper] for resonance testing')
-
+    def _queue_moves(self, axis_direction, test_seq, old_max_accel):
+        toolhead = self.toolhead
+        reactor = self.reactor
+        X, Y, Z, E = toolhead.get_position()
         normalized_direction = self._normalize_direction(axis_direction)
         last_v = 0.0
         last_t = 0.0
@@ -274,17 +271,6 @@ class ResonanceTestManager:
             ddX, ddY, ddZ = self._project_distance(d_decel, normalized_direction)
             self.compat.set_toolhead_acceleration(self.gcode, old_max_accel)
             toolhead.move([X + ddX, Y + ddY, Z + ddZ, E], abs(last_v))
-
-        # Restore the previous acceleration values
-        if old_mcr is not None:  # minimum_cruise_ratio found: Klipper >= v0.12.0-239
-            gcode.run_script_from_command(f'SET_VELOCITY_LIMIT ACCEL={old_max_accel} MINIMUM_CRUISE_RATIO={old_mcr}')
-        else:  # minimum_cruise_ratio not found: Klipper < v0.12.0-239
-            gcode.run_script_from_command(f'SET_VELOCITY_LIMIT ACCEL={old_max_accel}')
-
-        # Re-enable input shaper if disabled
-        if input_shaper is not None:
-            input_shaper.enable_shaping()
-            ConsoleOutput.print('Re-enabled [input_shaper]')
 
     @staticmethod
     def _normalize_direction(direction):
