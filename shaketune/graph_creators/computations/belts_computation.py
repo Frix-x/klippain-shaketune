@@ -10,7 +10,7 @@ from typing import Any, List, NamedTuple, Optional, Tuple
 
 import numpy as np
 
-from ...helpers.accelerometer import Measurement
+from ...helpers.stdata import Measurement
 from ...helpers.common_func import detect_peaks
 from ...helpers.console_output import ConsoleOutput
 from .. import get_shaper_calibrate_module, process_accelerometer_data_compat

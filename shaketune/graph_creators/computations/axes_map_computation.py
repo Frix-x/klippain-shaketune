@@ -10,7 +10,7 @@ from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 
-from ...helpers.accelerometer import Measurement
+from ...helpers.stdata import Measurement
 from ...helpers.console_output import ConsoleOutput
 from ..base_models import GraphMetadata
 from ..computation_results import AxesMapResult

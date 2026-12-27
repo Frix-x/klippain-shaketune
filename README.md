@@ -39,14 +39,6 @@ Follow these steps to install Shake&Tune on your printer:
      #    This defines the maximum processing time (in seconds) to allows to Shake&Tune for generating 
      #    graphs from a .stdata file. 10 minutes should be more than enough in most cases, but if you have
      #    slower hardware (e.g., older SD cards or low-performance devices), increase it to prevent timeouts.
-     # measurements_chunk_size: 2
-     #    Each Shake&Tune command uses the accelerometer to take multiple measurements. By default,
-     #    Shake&Tune will write a chunk of data to disk every two measurements, and at the end of the
-     #    command will merge these chunks into the final .stdata file for processing. "2" is a very
-     #    conservative setting to avoid Klipper Timer Too Close errors on lower end devices with little
-     #    RAM, and should work for everyone. However, if you are using a powerful computer, you may
-     #    wish to increase this value to keep more measurements in memory (e.g., 15-20) before writing
-     #    the chunk and avoid stressing the filesystem too much.
      # max_freq: 200
      #    This setting defines the maximum frequency at which the calculation of the power spectral density
      #    is cutoff. The default value should be fine for most machines and accelerometer combinations and

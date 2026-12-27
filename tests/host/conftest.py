@@ -3,6 +3,7 @@ import re
 import signal
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -10,6 +11,7 @@ import pytest
 RESONANCE_X = 62.0
 RESONANCE_Y = 44.0
 KLIPPY_TIMEOUT = 120  # seconds
+EXIT_TIMEOUT = 15  # seconds
 
 
 class HostRun:
@@ -23,9 +25,9 @@ class HostRun:
     def results(self, suffix):
         return sorted(self._results_folder.rglob(f'*{suffix}'))
 
-    # Velocity limits printed by each call to the REPORT_LIMITS macro
-    def reported_limits(self):
-        return re.findall(r'^LIMITS (.+)$', self.log, re.MULTILINE)
+    # What was printed by each call to the REPORT_STATE command
+    def reported_states(self):
+        return re.findall(r'^STATE (.+)$', self.log, re.MULTILINE)
 
 
 @pytest.fixture(scope='session')
@@ -60,8 +62,9 @@ def run_gcode(host_dir, tmp_path):
         process = subprocess.Popen([str(arg) for arg in args], cwd=host_dir, start_new_session=True)
         try:
             returncode = process.wait(timeout=KLIPPY_TIMEOUT)
+            leftovers = not _wait_for_process_group(process.pid)
         finally:
-            leftovers = _kill_process_group(process.pid)
+            _kill_process_group(process.pid)
             process.wait()
         assert not leftovers, 'processes are still running after the host exited'
         return HostRun(returncode, log_file.read_text(errors='replace'), results_folder)
@@ -69,10 +72,20 @@ def run_gcode(host_dir, tmp_path):
     return run
 
 
-# Return True if there was something left to kill
+# Give the child processes some time to stop by themselves, and return True if they did
+def _wait_for_process_group(pgid):
+    deadline = time.monotonic() + EXIT_TIMEOUT
+    while time.monotonic() < deadline:
+        try:
+            os.killpg(pgid, 0)
+        except ProcessLookupError:
+            return True
+        time.sleep(0.05)
+    return False
+
+
 def _kill_process_group(pgid):
     try:
         os.killpg(pgid, signal.SIGKILL)
     except ProcessLookupError:
-        return False
-    return True
+        pass
