@@ -440,9 +440,9 @@ class VibrationsComputation:
 
         # Compute the correlation coefficient between the two segments of spectrogram
         correlation = np.corrcoef(segment_1_flattened, segment_2_flattened)[0, 1]
-        percentage_correlation_biased = (100 * np.power(correlation, 0.75)) + 10
+        percentage_correlation_biased = (100 * np.power(max(correlation, 0), 0.75)) + 10
 
-        return np.clip(0, 100, percentage_correlation_biased)
+        return np.clip(percentage_correlation_biased, 0, 100)
 
     def _extract_angle_and_speed(self, logname: str) -> Tuple[float, float]:
         """Extract from the measurement name the angle and speed of the tested movement"""

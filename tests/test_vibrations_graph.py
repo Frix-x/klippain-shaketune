@@ -76,3 +76,11 @@ def test_graph_is_created_without_any_good_speed(monkeypatch):
 )
 def test_angle_and_speed_keep_their_decimals(computation, name, expected):
     assert computation._extract_angle_and_speed(name) == expected
+
+
+def test_symmetry_of_unrelated_motors_is_a_number(computation):
+    angles = np.linspace(0, 360, 720)
+    speeds = np.linspace(0, 1, 50)
+    spectrogram = np.where(((angles > 0) & (angles < 90))[:, None], speeds, 1 - speeds)
+    symmetry = computation._compute_symmetry_analysis(angles, spectrogram, [45, 135])
+    assert 0 <= symmetry <= 100
