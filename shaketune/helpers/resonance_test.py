@@ -25,6 +25,9 @@ from ..helpers.compat import KlipperCompatibility
 from ..helpers.console_output import ConsoleOutput
 from ..helpers.printer_state import motion_settings
 
+PAUSE_INTERVAL = 0.25  # seconds of motion queued between two pauses
+PAUSE_DURATION = 0.01  # seconds
+
 # Constant used to define the standard axis direction and names
 AXIS_CONFIG = [
     {'axis': 'x', 'direction': (1, 0, 0), 'label': 'axis_X'},
@@ -61,24 +64,23 @@ class BaseVibrationGenerator:
         if hz_per_sec is not None:
             self.hz_per_sec = hz_per_sec
 
-    def get_max_freq(self):
-        return self.freq_end
+    def get_max_accel(self):
+        return self.accel_per_hz * self.freq_end
 
+    # Yield the segments of the test one by one, as preparing them all at once would stall the host
     def gen_test(self):
         freq = self.freq_start
-        result = []
         sign = 1.0
         time = 0.0
         while freq <= self.freq_end + 0.000001:
             t_seg = 0.25 / freq
             accel = self.accel_per_hz * freq
             time += t_seg
-            result.append((time, sign * accel, freq))
+            yield time, sign * accel, freq
             time += t_seg
-            result.append((time, -sign * accel, freq))
+            yield time, -sign * accel, freq
             freq += 2.0 * t_seg * self.hz_per_sec
             sign = -sign
-        return result
 
 
 # This class is a derivative of BaseVibrationGenerator that adds slow sweeping acceleration to the test sequences (new style)
@@ -104,16 +106,19 @@ class SweepingVibrationGenerator(BaseVibrationGenerator):
         if sweeping_period is not None:
             self.sweeping_period = sweeping_period
 
+    def get_max_accel(self):
+        return super().get_max_accel() + (self.sweeping_accel if self.sweeping_period else 0.0)
+
     def gen_test(self):
         base_seq = super().gen_test()
         if not self.sweeping_period:
-            # If sweeping_period == 0, just return base sequence (old style pulse-only test)
-            return base_seq
+            # If sweeping_period == 0, just use the base sequence (old style pulse-only test)
+            yield from base_seq
+            return
 
         accel_fraction = math.sqrt(2.0) * 0.125
         t_rem = self.sweeping_period * accel_fraction
         sweeping_accel = self.sweeping_accel
-        result = []
         last_t = 0.0
         sig = 1.0
         accel_fraction += 0.25
@@ -122,16 +127,14 @@ class SweepingVibrationGenerator(BaseVibrationGenerator):
             t_seg = next_t - last_t
             while t_rem <= t_seg:
                 last_t += t_rem
-                result.append((last_t, accel + sweeping_accel * sig, freq))
+                yield last_t, accel + sweeping_accel * sig, freq
                 t_seg -= t_rem
                 t_rem = self.sweeping_period * accel_fraction
                 accel_fraction = 0.5
                 sig = -sig
             t_rem -= t_seg
-            result.append((next_t, accel + sweeping_accel * sig, freq))
+            yield next_t, accel + sweeping_accel * sig, freq
             last_t = next_t
-
-        return result
 
 
 # This class is a specialized generator for maintaining a single fixed frequency of vibration for a given duration.
@@ -148,21 +151,18 @@ class StaticFrequencyVibrationGenerator(BaseVibrationGenerator):
         accel = self.accel_per_hz * freq
         sign = 1.0
         time = 0.0
-        result = []
         # We'll produce pulses until we exceed the specified duration
         while time < self.duration:
             time += t_seg
             if time > self.duration:
                 break
-            result.append((time, sign * accel, freq))
+            yield time, sign * accel, freq
 
             time += t_seg
             if time > self.duration:
                 break
-            result.append((time, -sign * accel, freq))
+            yield time, -sign * accel, freq
             sign = -sign
-
-        return result
 
 
 # This class manages and executes resonance tests, handling both old and new Klipper logic
@@ -199,24 +199,21 @@ class ResonanceTestManager:
             gen = SweepingVibrationGenerator(final_min_f, final_max_f, final_aph, final_hps, s_accel, s_period)
             test_params = testParams('SWEEPING', final_min_f, final_max_f, final_aph, final_hps, s_accel, s_period)
 
-        test_seq = gen.gen_test()
-        self._run_test_sequence(axis_direction, test_seq)
+        self._run_test_sequence(axis_direction, gen)
         self.toolhead.wait_moves()
         return test_params
 
     def vibrate_axis_at_static_freq(self, axis_direction, freq, duration, accel_per_hz) -> testParams:
         gen = StaticFrequencyVibrationGenerator(freq, accel_per_hz, duration)
-        test_seq = gen.gen_test()
-        self._run_test_sequence(axis_direction, test_seq)
+        self._run_test_sequence(axis_direction, gen)
         self.toolhead.wait_moves()
         return testParams('static', freq, freq, accel_per_hz, None, None, None)
 
-    def _run_test_sequence(self, axis_direction, test_seq):
+    def _run_test_sequence(self, axis_direction, generator):
         toolhead = self.toolhead
         old_max_accel = toolhead.get_status(self.reactor.monotonic())['max_accel']
-        max_accel = max(abs(a) for _, a, _ in test_seq) if test_seq else old_max_accel
-        with motion_settings(toolhead.printer, max_accel):
-            self._queue_moves(axis_direction, test_seq, old_max_accel)
+        with motion_settings(toolhead.printer, generator.get_max_accel()):
+            self._queue_moves(axis_direction, generator.gen_test(), old_max_accel)
 
     def _queue_moves(self, axis_direction, test_seq, old_max_accel):
         toolhead = self.toolhead
@@ -227,6 +224,7 @@ class ResonanceTestManager:
         last_t = 0.0
         last_v2 = 0.0
         last_freq = 0.0
+        last_pause_t = 0.0
 
         for next_t, accel, freq in test_seq:
             t_seg = next_t - last_t
@@ -257,7 +255,11 @@ class ResonanceTestManager:
 
             if math.floor(freq) > math.floor(last_freq):
                 ConsoleOutput.print(f'Testing frequency: {freq:.1f} Hz')
-                reactor.pause(reactor.monotonic() + 0.01)
+
+            # Let the host do its other tasks regularly, as there can be hundreds of moves per second
+            if next_t - last_pause_t >= PAUSE_INTERVAL:
+                reactor.pause(reactor.monotonic() + PAUSE_DURATION)
+                last_pause_t = next_t
 
             X, Y, Z = nX, nY, nZ
             last_t = next_t
