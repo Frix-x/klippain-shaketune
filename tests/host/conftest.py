@@ -29,6 +29,10 @@ class HostRun:
     def reported_states(self):
         return re.findall(r'^STATE (.+)$', self.log, re.MULTILINE)
 
+    # Highest acceleration of the toolhead during each measurement
+    def peak_accels(self):
+        return [float(accel) for accel in re.findall(r'^PEAK_ACCEL (.+)$', self.log, re.MULTILINE)]
+
 
 @pytest.fixture(scope='session')
 def host_dir():

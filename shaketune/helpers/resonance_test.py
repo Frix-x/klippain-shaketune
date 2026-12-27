@@ -218,7 +218,7 @@ class ResonanceTestManager:
     def _queue_moves(self, axis_direction, test_seq, old_max_accel):
         toolhead = self.toolhead
         reactor = self.reactor
-        X, Y, Z, E = toolhead.get_position()
+        X, Y, Z, *extra_axes = toolhead.get_position()
         normalized_direction = self._normalize_direction(axis_direction)
         last_v = 0.0
         last_t = 0.0
@@ -228,30 +228,35 @@ class ResonanceTestManager:
 
         for next_t, accel, freq in test_seq:
             t_seg = next_t - last_t
-            self.compat.set_toolhead_acceleration(self.gcode, accel)
-            v = last_v + accel * t_seg
+            if abs(accel) < 1e-6:
+                # The hosts reject a null acceleration, and a move at constant velocity does not need one
+                v = last_v
+                d = v * t_seg
+            else:
+                self.compat.set_toolhead_acceleration(self.gcode, accel)
+                v = last_v + accel * t_seg
+                if abs(v) < 1e-6:
+                    v = 0.0
+                d = (v * v - last_v2) * (0.5 / accel)
             abs_v = abs(v)
-            if abs_v < 1e-6:
-                v = abs_v = 0.0
             abs_last_v = abs(last_v)
-
-            v2 = v * v
-            half_inv_accel = 0.5 / accel if accel != 0 else 0.0
-            d = (v2 - last_v2) * half_inv_accel if accel != 0 else 0.0
             dX, dY, dZ = self._project_distance(d, normalized_direction)
             nX, nY, nZ = X + dX, Y + dY, Z + dZ
 
-            if self.compat.can_limit_junction_speed():
-                toolhead.limit_next_junction_speed(abs_last_v)
-
-            # If direction changed sign, must pass through zero velocity
-            if v * last_v < 0:
-                d_decel = -last_v2 * half_inv_accel if accel != 0 else 0.0
-                decel_x, decel_y, decel_z = self._project_distance(d_decel, normalized_direction)
-                toolhead.move([X + decel_x, Y + decel_y, Z + decel_z, E], abs_last_v)
-                toolhead.move([nX, nY, nZ, E], abs_v)
+            if abs_v == 0.0 and abs_last_v == 0.0:
+                toolhead.dwell(t_seg)
             else:
-                toolhead.move([nX, nY, nZ, E], max(abs_v, abs_last_v))
+                if self.compat.can_limit_junction_speed():
+                    toolhead.limit_next_junction_speed(abs_last_v)
+
+                # If direction changed sign, must pass through zero velocity
+                if v * last_v < 0:
+                    d_decel = -last_v2 * (0.5 / accel)
+                    decel_x, decel_y, decel_z = self._project_distance(d_decel, normalized_direction)
+                    toolhead.move([X + decel_x, Y + decel_y, Z + decel_z, *extra_axes], abs_last_v)
+                    toolhead.move([nX, nY, nZ, *extra_axes], abs_v)
+                else:
+                    toolhead.move([nX, nY, nZ, *extra_axes], max(abs_v, abs_last_v))
 
             if math.floor(freq) > math.floor(last_freq):
                 ConsoleOutput.print(f'Testing frequency: {freq:.1f} Hz')
@@ -264,15 +269,15 @@ class ResonanceTestManager:
             X, Y, Z = nX, nY, nZ
             last_t = next_t
             last_v = v
-            last_v2 = v2
+            last_v2 = v * v
             last_freq = freq
 
-        # Decelerate if needed
+        # Decelerate to a stop in the direction of motion
         if last_v != 0.0:
-            d_decel = -0.5 * last_v2 / old_max_accel if old_max_accel != 0 else 0
+            d_decel = 0.5 * last_v * abs(last_v) / old_max_accel
             ddX, ddY, ddZ = self._project_distance(d_decel, normalized_direction)
             self.compat.set_toolhead_acceleration(self.gcode, old_max_accel)
-            toolhead.move([X + ddX, Y + ddY, Z + ddZ, E], abs(last_v))
+            toolhead.move([X + ddX, Y + ddY, Z + ddZ, *extra_axes], abs(last_v))
 
     @staticmethod
     def _normalize_direction(direction):

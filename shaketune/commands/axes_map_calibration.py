@@ -38,20 +38,20 @@ def axes_map_calibration(gcmd, config, start_worker: Callable[..., WorkerClient]
     kin_info = toolhead.kin.get_status(systime)
     mid_x = (kin_info['axis_minimum'].x + kin_info['axis_maximum'].x) / 2
     mid_y = (kin_info['axis_minimum'].y + kin_info['axis_maximum'].y) / 2
-    _, _, _, E = toolhead.get_position()
+    _, _, _, *extra_axes = toolhead.get_position()
 
     x_start, x_end = mid_x - SEGMENT_LENGTH / 2, mid_x + SEGMENT_LENGTH / 2
     y_start, y_end = mid_y - SEGMENT_LENGTH / 2, mid_y + SEGMENT_LENGTH / 2
     segments = [
-        ('axesmap_X', [x_end, y_start, z_height, E]),
-        ('axesmap_Y', [x_end, y_end, z_height, E]),
-        ('axesmap_Z', [x_end, y_end, z_height + SEGMENT_LENGTH, E]),
+        ('axesmap_X', [x_end, y_start, z_height, *extra_axes]),
+        ('axesmap_Y', [x_end, y_end, z_height, *extra_axes]),
+        ('axesmap_Z', [x_end, y_end, z_height + SEGMENT_LENGTH, *extra_axes]),
     ]
 
     with start_worker() as worker:
         recorder = Recorder(printer, k_accelerometer, worker)
         with motion_settings(printer, accel, square_corner_velocity=5.0):
-            toolhead.move([x_start, y_start, z_height, E], feedrate_travel)
+            toolhead.move([x_start, y_start, z_height, *extra_axes], feedrate_travel)
             toolhead.dwell(0.5)
             for name, end_position in segments:
                 with recorder.record(name):

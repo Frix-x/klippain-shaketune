@@ -63,15 +63,15 @@ def create_vibrations_profile(gcmd, config, start_worker: Callable[..., WorkerCl
     kin_info = toolhead.kin.get_status(systime)
     mid_x = (kin_info['axis_minimum'].x + kin_info['axis_maximum'].x) / 2
     mid_y = (kin_info['axis_minimum'].y + kin_info['axis_maximum'].y) / 2
-    X, Y, _, E = toolhead.get_position()
+    X, Y, _, *extra_axes = toolhead.get_position()
 
     nb_speed_samples = int((max_speed - min_speed) / speed_increment + 1)
     with start_worker() as worker:
         # The input shaper stays enabled as the goal is to measure the machine as it is during a print
         with motion_settings(printer, accel, square_corner_velocity=5.0, disable_input_shaper=False):
             # Going to the start position
-            toolhead.move([X, Y, z_height, E], feedrate_travel / 10)
-            toolhead.move([mid_x - 15, mid_y - 15, z_height, E], feedrate_travel)
+            toolhead.move([X, Y, z_height, *extra_axes], feedrate_travel / 10)
+            toolhead.move([mid_x - 15, mid_y - 15, z_height, *extra_axes], feedrate_travel)
             toolhead.dwell(0.5)
 
             for curr_angle in main_angles:
@@ -108,7 +108,7 @@ def create_vibrations_profile(gcmd, config, start_worker: Callable[..., WorkerCl
                     # Calculate angle coordinates using trigonometry and length multiplier and move to start point
                     dX = (size / 2) * math.cos(radian_angle) * segment_length_multiplier
                     dY = (size / 2) * math.sin(radian_angle) * segment_length_multiplier
-                    toolhead.move([mid_x - dX, mid_y - dY, z_height, E], feedrate_travel)
+                    toolhead.move([mid_x - dX, mid_y - dY, z_height, *extra_axes], feedrate_travel)
 
                     # Adjust the number of back and forth movements based on speed to also save time on lower speed range
                     # 3 movements are done by default, reduced to 2 between 150-250mm/s and to 1 under 150mm/s.
@@ -122,8 +122,8 @@ def create_vibrations_profile(gcmd, config, start_worker: Callable[..., WorkerCl
                     name = f'vib_an{curr_angle:.2f}sp{curr_speed:.2f}'.replace('.', '_')
                     with recorder.record(name):
                         for _ in range(movements):
-                            toolhead.move([mid_x + dX, mid_y + dY, z_height, E], curr_speed)
-                            toolhead.move([mid_x - dX, mid_y - dY, z_height, E], curr_speed)
+                            toolhead.move([mid_x + dX, mid_y + dY, z_height, *extra_axes], curr_speed)
+                            toolhead.move([mid_x - dX, mid_y - dY, z_height, *extra_axes], curr_speed)
 
                     toolhead.dwell(0.3)
                     toolhead.wait_moves()

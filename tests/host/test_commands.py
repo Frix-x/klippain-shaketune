@@ -18,6 +18,29 @@ axes_map: -x, -y, z
 i2c_bus: i2c.1
 """
 
+EXTRA_AXIS_CONFIG = """
+[manual_stepper extra]
+step_pin: gpio21
+dir_pin: gpio22
+enable_pin: !gpio23
+microsteps: 16
+rotation_distance: 8
+"""
+
+SWEEPING_CONFIG = """
+[resonance_tester]
+sweeping_accel: 400
+sweeping_period: 1.2
+"""
+
+SHORT_COMMANDS = [
+    'AXES_SHAPER_CALIBRATION AXIS=X FREQ_END=60 HZ_PER_SEC=5',
+    'COMPARE_BELTS_RESPONSES FREQ_END=60 HZ_PER_SEC=5',
+    'AXES_MAP_CALIBRATION',
+    'EXCITATE_AXIS_AT_FREQ DURATION=2',
+    'CREATE_VIBRATIONS_PROFILE MIN_SPEED=20 MAX_SPEED=60 SPEED_INCREMENT=20',
+]
+
 
 def assert_graphs(run, expected_count):
     assert run.returncode == 0, run.log[-3000:]
@@ -73,16 +96,7 @@ def test_create_vibrations_profile(run_gcode, kinematics):
     assert_graphs(run, 1)
 
 
-@pytest.mark.parametrize(
-    'command',
-    [
-        'AXES_SHAPER_CALIBRATION AXIS=X FREQ_END=60 HZ_PER_SEC=5',
-        'COMPARE_BELTS_RESPONSES FREQ_END=60 HZ_PER_SEC=5',
-        'AXES_MAP_CALIBRATION',
-        'EXCITATE_AXIS_AT_FREQ DURATION=2',
-        'CREATE_VIBRATIONS_PROFILE MIN_SPEED=20 MAX_SPEED=60 SPEED_INCREMENT=20',
-    ],
-)
+@pytest.mark.parametrize('command', SHORT_COMMANDS)
 def test_printer_state_is_restored(run_gcode, command):
     run = run_gcode('G28', 'REPORT_STATE', command, 'REPORT_STATE')
     assert run.returncode == 0, run.log[-3000:]
@@ -104,3 +118,28 @@ def test_printer_state_is_restored_after_an_error(run_gcode, command):
     before, after = run.reported_states()
     assert after == before
     assert run.results('') == [folder for folder in run.results('') if folder.is_dir()]
+
+
+@pytest.mark.parametrize('command', SHORT_COMMANDS)
+def test_extra_gcode_axis_does_not_move(run_gcode, command):
+    run = run_gcode(
+        'G28',
+        'MANUAL_STEPPER STEPPER=extra GCODE_AXIS=A',
+        'G1 A5 F600',
+        'REPORT_STATE',
+        command,
+        'REPORT_STATE',
+        extra_config=EXTRA_AXIS_CONFIG,
+    )
+    assert run.returncode == 0, run.log[-3000:]
+    before, after = run.reported_states()
+    assert after == before
+
+
+# The sweeping acceleration cancels the one of the pulses at 5 Hz, and the two tests end in opposite directions
+@pytest.mark.parametrize('freq_end', [60, 62])
+def test_sweep_with_a_zero_acceleration(run_gcode, freq_end):
+    command = f'AXES_SHAPER_CALIBRATION AXIS=X FREQ_START=5 FREQ_END={freq_end} HZ_PER_SEC=5 ACCEL_PER_HZ=80'
+    run = run_gcode('G28', command, extra_config=SWEEPING_CONFIG)
+    assert_graphs(run, 1)
+    assert run.peak_accels() == pytest.approx([80 * freq_end + 400], rel=0.01)
