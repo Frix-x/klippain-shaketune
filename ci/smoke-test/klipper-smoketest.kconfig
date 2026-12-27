@@ -1,4 +1,0 @@
-# Base Kconfig file for atmega2560
-CONFIG_MACH_AVR=y
-CONFIG_MACH_atmega2560=y
-CONFIG_CLOCK_FREQ=16000000
