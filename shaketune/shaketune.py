@@ -8,7 +8,6 @@
 #              loading of the plugin, and the registration of the tuning commands
 
 
-import importlib
 import os
 from pathlib import Path
 from typing import Callable
@@ -58,9 +57,6 @@ class ShakeTune:
         self._config = config
         self._printer = config.get_printer()
         self._printer.register_event_handler('klippy:connect', self._on_klippy_connect)
-
-        # Check if Shake&Tune is running in DangerKlipper
-        self.IN_DANGER = importlib.util.find_spec('extras.danger_options') is not None
 
         # Register the console print output callback to the corresponding Klipper function
         gcode = self._printer.lookup_object('gcode')
