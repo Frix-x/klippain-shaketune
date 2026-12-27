@@ -11,6 +11,8 @@ from typing import Optional
 
 from .console_output import ConsoleOutput
 
+NO_LIMIT = 99999999.9  # finite, as Kalico divides by these limits
+
 
 # Apply the given limits in the "with" block, then restore the previous ones even if there was an error
 @contextmanager
@@ -41,6 +43,26 @@ def motion_settings(
         if input_shaper is not None:
             input_shaper.enable_shaping()
             ConsoleOutput.print('Re-enabled [input_shaper]')
+
+
+# Lift the X and Y limits of the Kalico limited_* kinematics in the "with" block, as they reduce the excitation
+@contextmanager
+def lifted_axis_limits(kinematics):
+    lifted_limits = {
+        'max_velocities': lambda limits: [NO_LIMIT, NO_LIMIT, *limits[2:]],
+        'max_accels': lambda limits: [NO_LIMIT, NO_LIMIT, *limits[2:]],
+        'max_x_accel': lambda _: NO_LIMIT,
+        'max_y_accel': lambda _: NO_LIMIT,
+        'scale_per_axis': lambda _: False,
+    }
+    old_limits = {name: getattr(kinematics, name) for name in lifted_limits if hasattr(kinematics, name)}
+    try:
+        for name, old_limit in old_limits.items():
+            setattr(kinematics, name, lifted_limits[name](old_limit))
+        yield
+    finally:
+        for name, old_limit in old_limits.items():
+            setattr(kinematics, name, old_limit)
 
 
 def _set_velocity_limits(gcode, limits: dict) -> None:

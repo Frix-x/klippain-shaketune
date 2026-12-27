@@ -106,7 +106,7 @@ class VibrationsComputation:
             spectrogram_data
         )
         motor_profiles, global_motor_profile = self._compute_motor_profiles(
-            target_freqs, psds, all_angles_energy, main_angles
+            target_freqs, psds, all_angles, all_angles_energy, main_angles
         )
 
         symmetry_factor = self._compute_symmetry_analysis(all_angles, spectrogram_data, main_angles)
@@ -221,7 +221,8 @@ class VibrationsComputation:
         self,
         freqs: np.ndarray,
         psds: dict,
-        all_angles_energy: dict,
+        all_angles: np.ndarray,
+        all_angles_energy: np.ndarray,
         measured_angles: Optional[List[int]] = None,
         energy_amplification_factor: int = 2,
     ) -> Tuple[dict, np.ndarray]:
@@ -242,7 +243,7 @@ class VibrationsComputation:
 
             # Calculate weights
             angle_energy = (
-                all_angles_energy[angle] ** energy_amplification_factor
+                np.interp(angle, all_angles, all_angles_energy) ** energy_amplification_factor
             )  # First weighting factor is based on the total vibrations of the machine at the specified angle
             curve_area = (
                 np.trapz(motor_profiles[angle], freqs) ** energy_amplification_factor
@@ -375,7 +376,7 @@ class VibrationsComputation:
         peak_speed_indices: dict,
         deletion_range: int,
     ) -> List[Tuple[int, int, float]]:
-        """Filter and split the good_speed ranges"""
+        """Filter and split the good_speed ranges, then sort them from the lowest to the highest energy"""
         # Process each range to filter out and split based on peak indices
         filtered_good_speeds = []
         for start, end, energy in good_speeds:
@@ -402,18 +403,18 @@ class VibrationsComputation:
 
         # Sorting by start point once and then merge overlapping ranges
         sorted_ranges = sorted(filtered_good_speeds, key=lambda x: x[0])
-        merged_ranges = [sorted_ranges[0]]
+        merged_ranges = []
 
-        for current in sorted_ranges[1:]:
-            last_merged_start, last_merged_end, last_merged_energy = merged_ranges[-1]
-            if current[0] <= last_merged_end:
+        for current in sorted_ranges:
+            if merged_ranges and current[0] <= merged_ranges[-1][1]:
+                last_merged_start, last_merged_end, last_merged_energy = merged_ranges[-1]
                 new_end = max(last_merged_end, current[1])
                 new_energy = min(last_merged_energy, current[2])
                 merged_ranges[-1] = (last_merged_start, new_end, new_energy)
             else:
                 merged_ranges.append(current)
 
-        return merged_ranges
+        return sorted(merged_ranges, key=lambda x: x[2])
 
     def _compute_symmetry_analysis(
         self, all_angles: np.ndarray, spectrogram_data: np.ndarray, measured_angles: Optional[List[int]] = None
@@ -439,17 +440,17 @@ class VibrationsComputation:
 
         # Compute the correlation coefficient between the two segments of spectrogram
         correlation = np.corrcoef(segment_1_flattened, segment_2_flattened)[0, 1]
-        percentage_correlation_biased = (100 * np.power(correlation, 0.75)) + 10
+        percentage_correlation_biased = (100 * np.power(max(correlation, 0), 0.75)) + 10
 
-        return np.clip(0, 100, percentage_correlation_biased)
+        return np.clip(percentage_correlation_biased, 0, 100)
 
     def _extract_angle_and_speed(self, logname: str) -> Tuple[float, float]:
         """Extract from the measurement name the angle and speed of the tested movement"""
         try:
-            match = re.search(r'an(\d+)_\d+sp(\d+)_\d+', os.path.basename(logname))
+            match = re.search(r'an(\d+)_(\d+)sp(\d+)_(\d+)', os.path.basename(logname))
             if match:
-                angle = match.group(1)
-                speed = match.group(2)
+                angle = f'{match.group(1)}.{match.group(2)}'
+                speed = f'{match.group(3)}.{match.group(4)}'
             else:
                 raise ValueError(
                     f'File {logname} does not match expected format. Clean your /tmp folder and start again!'

@@ -10,6 +10,7 @@ import math
 from . import adxl345, bulk_sensor
 
 GRAVITY = 9806.65  # mm/s²
+AXIS_LIMITS = ('max_velocities', 'max_accels', 'max_x_accel', 'max_y_accel', 'scale_per_axis')
 BATCH_INTERVAL = 0.001  # Batch mode runs faster than real time, so motion must be collected at every reactor pause
 
 
@@ -62,6 +63,7 @@ class VirtualAccelerometer:
         self._sample_count = 0
         self._start_time = 0.0
         self._velocity = (0.0, 0.0, 0.0)
+        self._peak_accel = 0.0
         gcode = self.printer.lookup_object('gcode')
         gcode.register_command('REPORT_STATE', self.cmd_REPORT_STATE)
         gcode.register_command('EXPECT_ERROR', self.cmd_EXPECT_ERROR)
@@ -80,11 +82,13 @@ class VirtualAccelerometer:
         if message:
             for client_cb in list(self.batch_bulk.client_cbs):
                 client_cb(message)
+        self.printer.lookup_object('gcode').respond_info(f'PEAK_ACCEL {self._peak_accel:.3f}')
 
     def _start_measurements(self):
         self._start_time = self.printer.lookup_object('toolhead').get_last_move_time()
         self._sample_count = 0
         self._velocity = (0.0, 0.0, 0.0)
+        self._peak_accel = 0.0
 
     # Convert the motion planned since the previous batch into accelerometer samples
     def _process_batch(self, eventtime):
@@ -95,6 +99,7 @@ class VirtualAccelerometer:
         samples = []
         for move in moves:
             end_time = move.print_time + move.move_t
+            self._peak_accel = max(self._peak_accel, abs(move.accel))
             while True:
                 sample_time = self._start_time + self._sample_count * dt
                 if sample_time >= end_time:
@@ -115,12 +120,15 @@ class VirtualAccelerometer:
 
     # Print what a test must leave unchanged
     def cmd_REPORT_STATE(self, gcmd):
-        status = self.printer.lookup_object('toolhead').get_status(self.printer.get_reactor().monotonic())
+        toolhead = self.printer.lookup_object('toolhead')
+        status = toolhead.get_status(self.printer.get_reactor().monotonic())
         limits = [
             status[name] for name in ('max_velocity', 'max_accel', 'minimum_cruise_ratio', 'square_corner_velocity')
         ]
+        limits += [getattr(toolhead.get_kinematics(), name, None) for name in AXIS_LIMITS]
+        extra_axes = toolhead.get_position()[3:]
         shapers = [shaper.n for shaper in self.printer.lookup_object('input_shaper').shapers]
-        gcmd.respond_info(f'STATE limits={limits} shaper_pulses={shapers}')
+        gcmd.respond_info(f'STATE limits={limits} shaper_pulses={shapers} extra_axes={extra_axes}')
 
     # Run a Shake&Tune command that must fail. The host would stop at the first error if it was called directly
     def cmd_EXPECT_ERROR(self, gcmd):

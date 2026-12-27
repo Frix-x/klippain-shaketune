@@ -36,6 +36,7 @@ def compute_mechanical_parameters(psd, freqs, min_freq=None):
     fr = freqs[max_power_index]
     max_power = psd[max_power_index]
 
+    # Half power is max / 2 on a PSD, but its window widens narrow peaks, which overestimates low damping ratios
     half_power = max_power / math.sqrt(2)
     indices_below = np.where(psd[:max_power_index] <= half_power)[0]
     indices_above = np.where(psd[max_power_index:] <= half_power)[0]
@@ -95,7 +96,8 @@ def detect_peaks(data, indices, detection_threshold, relative_height_threshold=N
     # Refine peak positions on the original curve
     refined_peaks = []
     for peak in valid_peaks:
-        local_max = peak + np.argmax(data[max(0, peak - vicinity) : min(len(data), peak + vicinity + 1)]) - vicinity
+        start = max(0, peak - vicinity)
+        local_max = start + np.argmax(data[start : peak + vicinity + 1])
         refined_peaks.append(local_max)
 
     num_peaks = len(refined_peaks)
