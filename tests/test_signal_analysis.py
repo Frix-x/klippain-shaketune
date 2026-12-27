@@ -33,3 +33,11 @@ def test_mechanical_parameters_of_a_flat_signal_have_no_damping_ratio():
     freqs = np.linspace(0, 200, 401)
     _, zeta, _, _ = compute_mechanical_parameters(np.ones_like(freqs), freqs)
     assert zeta is None
+
+
+@pytest.mark.parametrize('index', [4, 8, 390])
+def test_detect_peaks_near_the_ends_of_the_curve(index):
+    freqs = np.linspace(0, 200, 401)
+    psd = np.exp(-(((np.arange(401) - index) / 3) ** 2))
+    _, peaks, _ = detect_peaks(psd, freqs, 0.05, window_size=5, vicinity=15)
+    assert list(peaks) == [index]
