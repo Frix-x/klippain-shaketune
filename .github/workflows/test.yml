@@ -1,78 +1,85 @@
-name: Smoke Tests
+name: Tests
 on:
   workflow_dispatch:
   push:
+    branches: [main, develop]
+  pull_request:
+  schedule:
+    - cron: '0 5 * * 1' # Weekly run to detect breaking changes in Klipper and Kalico
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  klippy_testing:
-    name: Klippy Tests
+  lint:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: pip install ruff
+      - run: ruff check
+
+  unit:
+    name: Unit (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        klipper_repo:
-          - klipper3d/klipper
-          - KalicoCrew/kalico
-        klipper_version:
-          - master
-          - v0.13.0
-        python_version:
-          - '3.9' # Debian Bullseye default
-          - '3.11' # Debian Bookworm default
-          # Below disabled - Greenlet upstream version not compatable with py 3.12
-          # - '3.12' # Latest Released as of 2024/9
-    steps: 
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python_version }}
-      - name: Checkout shaketune
-        uses: actions/checkout@v4
-        with:
-          path: shaketune
-      - name: Checkout Klipper
-        uses: actions/checkout@v4
-        with:
-          path: klipper
-          repository: ${{ matrix.klipper_repo }}
-          ref: ${{ matrix.klipper_version }}
-      - name: Install build dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential gcc-avr avr-libc
-      - name: Build klipper dict
-        run: |
-          pushd klipper
-          cp ../shaketune/ci/smoke-test/klipper-smoketest.kconfig .config
-          make olddefconfig
-          make out/compile_time_request.o
-          popd
-      - name: Setup klippy env
-        run: |
-          python3 -m venv --prompt klippy klippy-env
-          ./klippy-env/bin/python -m pip install -r klipper/scripts/klippy-requirements.txt
-          ./klippy-env/bin/python -m pip install -r shaketune/requirements.txt
-      - name: Install shaketune
-        run: |
-          ln -s $PWD/shaketune/shaketune $PWD/klipper/klippy/extras/shaketune
-      - name: Klipper import test
-        run: |
-          ./klippy-env/bin/python klipper/klippy/klippy.py --import-test
-      - name: Klipper integrated test
-        run: |
-          pushd klipper
-          mkdir ../dicts
-          cp ../klipper/out/klipper.dict ../dicts/atmega2560.dict
-          ../klippy-env/bin/python scripts/test_klippy.py -d ../dicts ../shaketune/ci/smoke-test/klippy-tests/simple.test
-  lint:
-    runs-on: ubuntu-latest
+        python: ['3.9', '3.11', '3.13']
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
-          cache: 'pip'
-      - name: install ruff
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - run: pip install -r requirements.txt pytest
+      - run: pytest --ignore=tests/host
+
+  host:
+    name: ${{ matrix.repository }} ${{ matrix.ref }} (Python ${{ matrix.python }})
+    needs: [lint, unit]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { repository: Klipper3d/klipper, ref: master, python: '3.13' }
+          - { repository: Klipper3d/klipper, ref: v0.14.0, python: '3.9' }
+          - { repository: Klipper3d/klipper, ref: v0.14.0, python: '3.11' }
+          - { repository: KalicoCrew/kalico, ref: main, python: '3.13' }
+          - { repository: KalicoCrew/kalico, ref: v2026.12.00, python: '3.11' }
+    env:
+      SHAKETUNE_HOST_DIR: ${{ github.workspace }}/host
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ matrix.repository }}
+          ref: ${{ matrix.ref }}
+          path: host
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            host/scripts/klippy-requirements.txt
+      - name: Install system dependencies
+        run: sudo apt-get update && sudo apt-get install -y build-essential libffi-dev
+      - name: Install Python dependencies
         run: |
-          pip install ruff
-      - name: run ruff tests
-        run: |
-          ruff check
+          pip install -r host/scripts/klippy-requirements.txt
+          pip install -r requirements.txt pytest pytest-xdist
+      - name: Prepare the host
+        run: tests/host/setup_host.sh host
+      - name: Run the commands in the host
+        run: pytest tests/host -n auto

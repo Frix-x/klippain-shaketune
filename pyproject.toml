@@ -29,6 +29,8 @@ Changelog = "https://github.com/Frix-x/klippain-shaketune/releases"
 
 [dependency-groups]
 dev = [
+  "pytest>=8.0",
+  "pytest-xdist>=3.6",
   "ruff>=0.11.0",
 ]
 
@@ -53,3 +55,7 @@ unfixable = ["B"]
 [tool.ruff.format]
 quote-style = "single"
 skip-magic-trailing-comma = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
