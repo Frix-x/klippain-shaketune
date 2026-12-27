@@ -79,19 +79,22 @@ def test_record_and_create_graph(printer, start_worker, tmp_path):
     assert any('graph created successfully' in message for message in printer.lookup_object('gcode').messages)
 
 
-def test_samples_leave_the_host_during_the_measurement(printer, start_worker):
-    accelerometer = FakeAccelerometer(sine_batches(10.0, 2.0), end_time=12.0)
+def test_samples_leave_the_host_during_the_measurement(printer, start_worker, tmp_path):
+    accelerometer = FakeAccelerometer(sine_batches(10.0, 2.0), end_time=20.0)
     reactor = printer.get_reactor()
-    with start_worker() as worker:
+    with start_worker(keep_raw_data=True) as worker:
         with Recorder(printer, accelerometer, worker).record('staticfreq_X'):
-            for _ in range(5):
+            for start in (12.0, 14.0, 16.0, 18.0):
                 reactor.pause(reactor.monotonic() + 0.3)
                 assert accelerometer.client.msgs == []
-                accelerometer.client.msgs.extend(sine_batches(12.0, 2.0))
+                accelerometer.client.msgs.extend(sine_batches(start, 2.0))
             deadline = time.monotonic() + 30.0
             while worker._pending and time.monotonic() < deadline:
                 reactor.pause(reactor.monotonic() + 0.1)
             assert not worker._pending
+        worker.create_graph(**GRAPH_OPTIONS)
+    (measurement,) = load_stdata(tmp_path / 'result.stdata')
+    assert len(measurement['samples']) == 10 * SAMPLE_RATE
 
 
 def test_raw_data_and_old_results_are_deleted(printer, start_worker, tmp_path):
