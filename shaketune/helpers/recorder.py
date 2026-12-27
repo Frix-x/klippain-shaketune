@@ -18,12 +18,11 @@ from ..worker_client import WorkerClient
 DRAIN_INTERVAL = 0.25  # seconds
 
 
+# Find the first chip that measures all the requested axes. A chip can be shared by several axes, such as 'xyz'
 def find_axis_accelerometer(printer, axis: str = 'xy') -> Optional[str]:
     accel_chip_names = printer.lookup_object('resonance_tester').accel_chip_names
     for chip_axis, chip_name in accel_chip_names:
-        if axis in {'x', 'y'} and chip_axis == 'xy':
-            return chip_name
-        elif chip_axis == axis:
+        if set(axis) <= set(chip_axis):
             return chip_name
     return None
 

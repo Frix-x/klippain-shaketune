@@ -27,6 +27,11 @@ microsteps: 16
 rotation_distance: 8
 """
 
+SHARED_ACCELEROMETER_CONFIG = """
+[resonance_tester]
+accel_chip_z: virtual_accelerometer
+"""
+
 SWEEPING_CONFIG = """
 [resonance_tester]
 sweeping_accel: 400
@@ -134,6 +139,13 @@ def test_extra_gcode_axis_does_not_move(run_gcode, command):
     assert run.returncode == 0, run.log[-3000:]
     before, after = run.reported_states()
     assert after == before
+
+
+def test_accelerometer_shared_with_z(run_gcode, host_dir):
+    if 'accel_chip_z' not in (host_dir / 'klippy/extras/resonance_tester.py').read_text():
+        pytest.skip('This host has no accelerometer for the Z axis')
+    run = run_gcode('G28', 'AXES_SHAPER_CALIBRATION FREQ_END=60 HZ_PER_SEC=5', extra_config=SHARED_ACCELEROMETER_CONFIG)
+    assert_graphs(run, 2)
 
 
 # The sweeping acceleration cancels the one of the pulses at 5 Hz, and the two tests end in opposite directions
