@@ -12,6 +12,9 @@ import math
 
 import numpy as np
 
+# NumPy 2.0 renamed trapz to trapezoid
+trapezoid = np.trapezoid if hasattr(np, 'trapezoid') else np.trapz
+
 
 # Compute natural resonant frequency and damping ratio by using the half power bandwidth method with interpolated frequencies
 def compute_mechanical_parameters(psd, freqs, min_freq=None):
