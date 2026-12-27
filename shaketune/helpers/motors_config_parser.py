@@ -10,7 +10,7 @@
 
 from typing import Any, Dict, List, Optional
 
-TRINAMIC_DRIVERS = ['tmc2130', 'tmc2208', 'tmc2209', 'tmc2240', 'tmc2660', 'tmc5160']
+TRINAMIC_DRIVERS = ['tmc2130', 'tmc2208', 'tmc2209', 'tmc2240', 'tmc2660', 'tmc5160', 'tmc5262']
 MOTORS = ['stepper_x', 'stepper_y', 'stepper_x1', 'stepper_y1', 'stepper_z', 'stepper_z1', 'stepper_z2', 'stepper_z3']
 RELEVANT_TMC_REGISTERS = ['CHOPCONF', 'PWMCONF', 'COOLCONF', 'TPWMTHRS', 'TCOOLTHRS']
 
@@ -172,6 +172,8 @@ class MotorsConfigParser:
                 if tmc_cmdhelper.read_translate is not None:
                     register, val = tmc_cmdhelper.read_translate(register, val)
                 fields_string = self._extract_register_values(tmc_cmdhelper, register, val)
+            else:
+                continue
 
             motor.set_register(register, fields_string)
 
