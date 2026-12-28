@@ -51,6 +51,14 @@ def test_uncommitted_file_is_deleted(tmp_path):
     assert list(tmp_path.iterdir()) == []
 
 
+def test_incomplete_file_is_rejected(tmp_path):
+    file = tmp_path / 'cut.stdata'
+    line = json.dumps({'name': 'belt_A', 'samples': SAMPLES.tolist()}) + '\n'
+    file.write_bytes(ZstdCompressor(level=11).compress(line.encode())[:-20])
+    with pytest.raises(ValueError):
+        load_measurements([file])
+
+
 def test_files_from_previous_versions_are_readable(tmp_path):
     file = tmp_path / 'v6.stdata'
     lines = ''.join(json.dumps({'name': name, 'samples': SAMPLES.tolist()}) + '\n' for name in ('belt_A', 'belt_B'))

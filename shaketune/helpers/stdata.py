@@ -93,6 +93,8 @@ def load_stdata(filename: Path) -> List[Measurement]:
                 # Convert to NumPy right away as nested lists use a lot more memory
                 measurement['samples'] = np.asarray(measurement['samples'], dtype=np.float64)
                 measurements.append(measurement)
+    if not measurements:
+        raise ValueError(f'{filename} is empty or incomplete!')
     return measurements
 
 
