@@ -4,14 +4,40 @@
 # Licensed under the GNU General Public License v3.0 (GPL-3.0)
 #
 # File: printer_state.py
-# Description: Temporarily changes the motion settings of the printer during a test.
+# Description: Describes the printer, and temporarily changes its motion settings during a test.
 
 from contextlib import contextmanager
-from typing import Optional
+from typing import Any, Dict, Optional
 
 from .console_output import ConsoleOutput
 
 NO_LIMIT = 99999999.9  # finite, as Kalico divides by these limits
+
+
+# Settings and state of the printer that have an influence on a measurement
+def describe_printer(printer) -> Dict[str, Any]:
+    eventtime = printer.get_reactor().monotonic()
+    toolhead = printer.lookup_object('toolhead')
+    status = toolhead.get_status(eventtime)
+    settings = printer.lookup_object('configfile').get_status(eventtime)['settings']
+    limits = ('max_velocity', 'max_accel', 'minimum_cruise_ratio', 'square_corner_velocity')
+    return {
+        'host_version': printer.get_start_args().get('software_version'),
+        'kinematics': settings['printer']['kinematics'],
+        'position': list(toolhead.get_position()[:3]),
+        'limits': {name: status[name] for name in limits if name in status},
+        'input_shaper': settings.get('input_shaper'),
+    }
+
+
+def describe_accelerometer(printer, accelerometer) -> Dict[str, Any]:
+    settings = printer.lookup_object('configfile').get_status(printer.get_reactor().monotonic())['settings']
+    name = next(name for name, printer_object in printer.lookup_objects() if printer_object is accelerometer)
+    return {
+        'name': name,
+        'rate': getattr(accelerometer, 'data_rate', None),
+        'axes_map': settings.get(name.lower(), {}).get('axes_map'),
+    }
 
 
 # Apply the given limits in the "with" block, then restore the previous ones even if there was an error

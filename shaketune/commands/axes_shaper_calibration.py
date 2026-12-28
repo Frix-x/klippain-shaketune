@@ -95,8 +95,8 @@ def axes_shaper_calibration(gcmd, klipper_config, start_worker: Callable[..., Wo
 
             # Then do the actual measurements
             ConsoleOutput.print(f'Measuring {config["label"]}...')
-            with Recorder(printer, k_accelerometer, worker).record(config['label']):
-                test_params = vibrate_axis(
+            with Recorder(printer, k_accelerometer, worker).record(config['label']) as details:
+                test_params, details['test'] = vibrate_axis(
                     toolhead,
                     gcode,
                     config['direction'],

@@ -134,20 +134,25 @@ def create_vibrations_profile(gcmd, config, start_worker: Callable[..., WorkerCl
 
                     # Back and forth movements to record the vibrations at constant speed in both direction
                     name = f'vib_an{curr_angle:.2f}sp{curr_speed:.2f}'.replace('.', '_')
-                    with recorder.record(name):
+                    distance = size * segment_length_multiplier
+                    with recorder.record(name) as details:
+                        details['test'] = {
+                            'speed': curr_speed,
+                            'angle': curr_angle,
+                            'accel': accel,
+                            'distance': distance,
+                        }
                         steady_periods = []
                         start_time = toolhead.get_last_move_time()
                         for direction in [1, -1] * movements:
                             position = [mid_x + direction * dX, mid_y + direction * dY, z_height, *extra_axes]
                             toolhead.move(position, curr_speed)
                             end_time = toolhead.get_last_move_time()
-                            steady_periods.append(
-                                _get_steady_period(start_time, end_time, size * segment_length_multiplier, curr_speed)
-                            )
+                            steady_periods.append(_get_steady_period(start_time, end_time, distance, curr_speed))
                             start_time = end_time
                         if any(end - start < MIN_STEADY_TIME for start, end in steady_periods):
                             raise gcmd.error(TOO_SHORT_ERROR.format(curr_speed))
-                        worker.set_steady_periods(steady_periods)
+                        details['steady_periods'] = steady_periods
 
                     toolhead.dwell(0.3)
                     toolhead.wait_moves()

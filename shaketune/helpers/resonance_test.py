@@ -20,6 +20,7 @@
 
 import math
 from collections import namedtuple
+from typing import Any, Dict, Tuple
 
 from ..helpers.compat import KlipperCompatibility
 from ..helpers.console_output import ConsoleOutput
@@ -180,7 +181,7 @@ class ResonanceTestManager:
 
     def vibrate_axis(
         self, axis_direction, min_freq=None, max_freq=None, hz_per_sec=None, accel_per_hz=None
-    ) -> testParams:
+    ) -> Tuple[testParams, Dict[str, Any]]:
         base_min_freq, base_max_freq, base_aph, base_hps, base_s_period, base_s_accel = self.get_parameters()
 
         final_min_f = min_freq if min_freq is not None else base_min_freq
@@ -199,22 +200,34 @@ class ResonanceTestManager:
             gen = SweepingVibrationGenerator(final_min_f, final_max_f, final_aph, final_hps, s_accel, s_period)
             test_params = testParams('SWEEPING', final_min_f, final_max_f, final_aph, final_hps, s_accel, s_period)
 
-        self._run_test_sequence(axis_direction, gen)
+        times = self._run_test_sequence(axis_direction, gen)
         self.toolhead.wait_moves()
-        return test_params
+        return test_params, self._describe_test(test_params, axis_direction, times)
 
-    def vibrate_axis_at_static_freq(self, axis_direction, freq, duration, accel_per_hz) -> testParams:
+    def vibrate_axis_at_static_freq(self, axis_direction, freq, duration, accel_per_hz) -> Dict[str, Any]:
         gen = StaticFrequencyVibrationGenerator(freq, accel_per_hz, duration)
-        self._run_test_sequence(axis_direction, gen)
+        times = self._run_test_sequence(axis_direction, gen)
         self.toolhead.wait_moves()
-        return testParams('static', freq, freq, accel_per_hz, None, None, None)
+        test_params = testParams('STATIC', freq, freq, accel_per_hz, None, None, None)
+        return {**self._describe_test(test_params, axis_direction, times), 'duration': duration}
 
-    def _run_test_sequence(self, axis_direction, generator):
+    # Everything needed to compute again the movements of the test, as its sequence is always the same
+    def _describe_test(self, test_params, axis_direction, times) -> Dict[str, Any]:
+        start_time, end_time = times
+        return {
+            **test_params._asdict(),
+            'direction': self._normalize_direction(axis_direction),
+            'start_time': start_time,
+            'end_time': end_time,
+        }
+
+    # Return the start and end times of the sequence. It lasts longer than expected if the host had to pause it
+    def _run_test_sequence(self, axis_direction, generator) -> Tuple[float, float]:
         toolhead = self.toolhead
         old_max_accel = toolhead.get_status(self.reactor.monotonic())['max_accel']
         with motion_settings(toolhead.printer, generator.get_max_accel()):
             with lifted_axis_limits(toolhead.get_kinematics()):
-                self._queue_moves(axis_direction, generator.gen_test(), old_max_accel)
+                return self._queue_moves(axis_direction, generator.gen_test(), old_max_accel)
 
     def _queue_moves(self, axis_direction, test_seq, old_max_accel):
         toolhead = self.toolhead
@@ -226,6 +239,7 @@ class ResonanceTestManager:
         last_v2 = 0.0
         last_freq = 0.0
         last_pause_t = 0.0
+        start_times = []
 
         for next_t, accel, freq in test_seq:
             t_seg = next_t - last_t
@@ -259,6 +273,10 @@ class ResonanceTestManager:
                 else:
                     toolhead.move([nX, nY, nZ, *extra_axes], max(abs_v, abs_last_v))
 
+            # The host gives the end of the first movement once it is planned, without stopping the next ones
+            if last_t == 0.0:
+                toolhead.register_lookahead_callback(lambda move_end, t_seg=t_seg: start_times.append(move_end - t_seg))
+
             if math.floor(freq) > math.floor(last_freq):
                 ConsoleOutput.print(f'Testing frequency: {freq:.1f} Hz')
 
@@ -280,6 +298,9 @@ class ResonanceTestManager:
             self.compat.set_toolhead_acceleration(self.gcode, old_max_accel)
             toolhead.move([X + ddX, Y + ddY, Z + ddZ, *extra_axes], abs(last_v))
 
+        end_time = toolhead.get_last_move_time() - abs(last_v) / old_max_accel
+        return start_times[0], end_time
+
     @staticmethod
     def _normalize_direction(direction):
         magnitude = math.sqrt(sum(c * c for c in direction))
@@ -298,13 +319,15 @@ class ResonanceTestManager:
 
 def vibrate_axis(
     toolhead, gcode, axis_direction, min_freq, max_freq, hz_per_sec, accel_per_hz, res_tester, config
-) -> testParams:
+) -> Tuple[testParams, Dict[str, Any]]:
     compat = KlipperCompatibility(config)
     manager = ResonanceTestManager(toolhead, gcode, res_tester, compat)
     return manager.vibrate_axis(axis_direction, min_freq, max_freq, hz_per_sec, accel_per_hz)
 
 
-def vibrate_axis_at_static_freq(toolhead, gcode, axis_direction, freq, duration, accel_per_hz, config) -> testParams:
+def vibrate_axis_at_static_freq(
+    toolhead, gcode, axis_direction, freq, duration, accel_per_hz, config
+) -> Dict[str, Any]:
     compat = KlipperCompatibility(config, res_tester=None)
     manager = ResonanceTestManager(toolhead, gcode, None, compat)
     return manager.vibrate_axis_at_static_freq(axis_direction, freq, duration, accel_per_hz)

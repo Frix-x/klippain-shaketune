@@ -54,7 +54,8 @@ def axes_map_calibration(gcmd, config, start_worker: Callable[..., WorkerClient]
             toolhead.move([x_start, y_start, z_height, *extra_axes], feedrate_travel)
             toolhead.dwell(0.5)
             for name, end_position in segments:
-                with recorder.record(name):
+                with recorder.record(name) as details:
+                    details['test'] = {'speed': speed, 'accel': accel, 'distance': SEGMENT_LENGTH}
                     toolhead.dwell(0.5)
                     toolhead.move(end_position, speed)
                     toolhead.dwell(0.5)
