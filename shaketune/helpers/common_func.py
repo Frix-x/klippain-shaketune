@@ -39,8 +39,7 @@ def compute_mechanical_parameters(psd, freqs, min_freq=None):
     fr = freqs[max_power_index]
     max_power = psd[max_power_index]
 
-    # Half power is max / 2 on a PSD, but its window widens narrow peaks, which overestimates low damping ratios
-    half_power = max_power / math.sqrt(2)
+    half_power = max_power / 2
     indices_below = np.where(psd[:max_power_index] <= half_power)[0]
     indices_above = np.where(psd[max_power_index:] <= half_power)[0]
 

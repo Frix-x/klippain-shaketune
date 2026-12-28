@@ -29,6 +29,16 @@ def test_detect_peaks_ignores_peaks_below_threshold():
     assert peak_freqs == pytest.approx([45, 90], abs=1.0)
 
 
+def test_damping_ratio_from_half_power_bandwidth():
+    freqs = np.linspace(40, 80, 4001)
+    damping = 0.05
+    ratio = freqs / 60
+    # Power response of a single damped oscillator driven by white noise
+    psd = 1 / ((1 - ratio**2) ** 2 + (2 * damping * ratio) ** 2)
+    _, zeta, _, _ = compute_mechanical_parameters(psd, freqs)
+    assert zeta == pytest.approx(damping, rel=0.001)
+
+
 def test_mechanical_parameters_of_a_flat_signal_have_no_damping_ratio():
     freqs = np.linspace(0, 200, 401)
     _, zeta, _, _ = compute_mechanical_parameters(np.ones_like(freqs), freqs)
