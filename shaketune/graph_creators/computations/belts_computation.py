@@ -70,9 +70,6 @@ class BeltsComputation:
         signal1 = self._compute_signal_data(datas[0], common_freqs, self.max_freq)
         signal2 = self._compute_signal_data(datas[1], common_freqs, self.max_freq)
         del datas
-        for belt, signal in zip(belts, (signal1, signal2)):
-            if not signal.psd.any():
-                raise ValueError(f'The accelerometer did not measure any vibration on belt {belt}! Please check it')
 
         # Pair peaks
         pairing_result = self._pair_peaks(

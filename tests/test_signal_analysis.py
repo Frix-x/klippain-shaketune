@@ -29,6 +29,13 @@ def test_detect_peaks_ignores_peaks_below_threshold():
     assert peak_freqs == pytest.approx([45, 90], abs=1.0)
 
 
+def test_curve_without_any_peak():
+    freqs = np.linspace(0, 80, 161)
+    count, peaks, peak_freqs = detect_peaks(freqs**2, freqs, 0.05)
+    assert count == 0
+    assert (freqs**2)[peaks].size == peak_freqs.size == 0
+
+
 def test_mechanical_parameters_of_a_flat_signal_have_no_damping_ratio():
     freqs = np.linspace(0, 200, 401)
     _, zeta, _, _ = compute_mechanical_parameters(np.ones_like(freqs), freqs)

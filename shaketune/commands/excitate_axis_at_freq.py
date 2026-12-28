@@ -89,16 +89,17 @@ def excitate_axis_at_freq(gcmd, klipper_config, start_worker: Callable[..., Work
 
     def vibrate():
         toolhead.dwell(0.5)
-        vibrate_axis_at_static_freq(
+        test = vibrate_axis_at_static_freq(
             toolhead, gcode, axis_config['direction'], freq, duration, accel_per_hz, klipper_config
         )
         toolhead.dwell(0.5)
+        return test
 
     if not create_graph:
         vibrate()
         return
 
     with start_worker() as worker:
-        with Recorder(printer, k_accelerometer, worker).record(f'staticfreq_{axis.upper()}'):
-            vibrate()
+        with Recorder(printer, k_accelerometer, worker).record(f'staticfreq_{axis.upper()}') as details:
+            details['test'] = vibrate()
         worker.create_graph(freq=freq, duration=duration, accel_per_hz=accel_per_hz)

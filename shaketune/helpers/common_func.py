@@ -105,7 +105,8 @@ def detect_peaks(data, indices, detection_threshold, relative_height_threshold=N
 
     num_peaks = len(refined_peaks)
 
-    return num_peaks, np.array(refined_peaks), indices[refined_peaks]
+    refined_peaks = np.array(refined_peaks, dtype=int)
+    return num_peaks, refined_peaks, indices[refined_peaks]
 
 
 # The goal is to find zone outside of peaks (flat low energy zones) in a signal

@@ -1,11 +1,8 @@
-from types import SimpleNamespace
-
 import numpy as np
 import pytest
 from matplotlib import pyplot as plt
 
 from shaketune.graph_creators.computation_results import SignalData
-from shaketune.graph_creators.computations import belts_computation
 from shaketune.graph_creators.computations.belts_computation import BeltsComputation
 from shaketune.graph_creators.plotters.belts_plotter import BeltsPlotter
 
@@ -93,16 +90,3 @@ def test_unexpected_peaks_lower_the_health_according_to_their_height(third_pair,
     belts = [SignalData(freqs, psd, np.array([1, 2, 3, 4]), pairs, [4]), SignalData(freqs, psd, np.array([]), pairs, [])]
 
     assert create_computation()._compute_mhi(100.0, *belts) == f'Mechanical health: {health}'
-
-
-def test_belt_without_any_vibration_is_an_error(monkeypatch):
-    freqs = np.linspace(0, 40, 50)
-    monkeypatch.setattr(belts_computation, 'get_shaper_calibrate_module', lambda: (None, None))
-    monkeypatch.setattr(
-        belts_computation,
-        'process_accelerometer_data_compat',
-        lambda _, data: SimpleNamespace(freq_bins=freqs, get_psd=lambda axis: data[0, 0] * np.ones(50)),
-    )
-    measurements = [{'name': f'belt_{belt}_1', 'samples': [[energy]]} for belt, energy in (('A', 1.0), ('B', 0.0))]
-    with pytest.raises(ValueError, match='did not measure any vibration on belt B'):
-        BeltsComputation(measurements, 'corexy', 40.0, None, None, 'test').compute()

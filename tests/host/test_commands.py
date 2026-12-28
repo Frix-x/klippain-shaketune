@@ -1,9 +1,12 @@
 """Run the Shake&Tune commands inside the real host code, from the G-code command to the resulting graph"""
 
+import re
+
 import numpy as np
 import pytest
 from conftest import RESONANCE_X, RESONANCE_Y
 
+from shaketune.helpers.resonance_test import SweepingVibrationGenerator
 from shaketune.helpers.spectrogram import compute_spectrogram
 from shaketune.helpers.stdata import load_stdata
 
@@ -127,6 +130,37 @@ def test_create_vibrations_profile(run_gcode, kinematics):
     assert_graphs(run, 1)
 
 
+# Compute the movements again from the saved details, and compare the response of the virtual machine with the samples.
+# Only the beginning is compared, as the hosts pause the movements at random when they run without a real clock
+def test_saved_details_describe_the_movements(run_gcode):
+    run = run_gcode('G28', 'AXES_SHAPER_CALIBRATION AXIS=X FREQ_END=60 HZ_PER_SEC=5', extra_config=SWEEPING_CONFIG)
+    assert_graphs(run, 1)
+    (measurement,) = load_stdata(run.results('.stdata')[0])
+    test, times = measurement['test'], measurement['samples'][:, 0]
+    assert measurement['sensor']['name'] == 'virtual_accelerometer'
+    assert test['mode'] == 'SWEEPING'
+    assert test['direction'] == [1.0, 0.0, 0.0]
+
+    generator = SweepingVibrationGenerator(
+        *[test[name] for name in ('min_freq', 'max_freq', 'accel_per_hz', 'hz_per_sec')],
+        *[test[name] for name in ('sweeping_accel', 'sweeping_period')],
+    )
+    end_times, accels, _ = np.array(list(generator.gen_test())).T
+    during_test = (times >= test['start_time']) & (times < test['start_time'] + end_times[-1])
+    segments = np.searchsorted(end_times, times - test['start_time'], side='right').clip(max=len(accels) - 1)
+    command = np.where(during_test, accels[segments], 0.0)
+    ratio = 1j * np.fft.rfftfreq(2 * len(times), np.median(np.diff(times))) / RESONANCE_X
+    transfer = (1 + 0.1 * ratio) / (1 + ratio**2 + 0.1 * ratio)
+    response = np.fft.irfft(np.fft.rfft(command, 2 * len(times)) * transfer)[: len(times)]
+
+    start = np.searchsorted(times, test['start_time'])
+    beginning = slice(start, start + 1600)
+    errors = [np.std(np.roll(response, shift)[beginning] - measurement['samples'][beginning, 1]) for shift in range(-9, 10)]
+    assert np.argmin(errors) - 9 == pytest.approx(0, abs=1)
+    assert min(errors) < 0.05 * np.std(response[beginning])
+    assert test['end_time'] - test['start_time'] > end_times[-1] - 0.001
+
+
 def test_steady_periods_of_the_vibrations_profile(run_gcode):
     run = run_gcode('G28', 'CREATE_VIBRATIONS_PROFILE MIN_SPEED=50 MAX_SPEED=200 SPEED_INCREMENT=50')
     assert_graphs(run, 1)
@@ -163,13 +197,14 @@ def test_printer_state_is_restored(run_gcode, command):
     'command',
     [
         'AXES_SHAPER_CALIBRATION AXIS=X FREQ_START=1 FREQ_END=5 ACCEL_PER_HZ=5000',
+        'COMPARE_BELTS_RESPONSES FREQ_START=60 FREQ_END=50',
         'CREATE_VIBRATIONS_PROFILE MIN_SPEED=20 MAX_SPEED=150 SPEED_INCREMENT=20 SIZE=400',
     ],
 )
 def test_printer_state_is_restored_after_an_error(run_gcode, command):
     run = run_gcode('G28', 'REPORT_STATE', f'EXPECT_ERROR COMMAND={command}', 'REPORT_STATE')
     assert run.returncode == 0, run.log[-3000:]
-    assert 'EXPECTED ERROR: Move out of range' in run.log
+    assert re.search('EXPECTED ERROR: (Move out of range|FREQ_END must be higher)', run.log)
     before, after = run.reported_states()
     assert after == before
     assert run.results('') == [folder for folder in run.results('') if folder.is_dir()]

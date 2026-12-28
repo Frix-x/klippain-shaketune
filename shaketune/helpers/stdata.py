@@ -5,8 +5,9 @@
 #
 # File: stdata.py
 # Description: Reads and writes measurement files. A .stdata file is a Zstandard compressed text file with one JSON
-#              object per line: {"name": ..., "samples": [[time, accel_x, accel_y, accel_z], ...]}. An optional
-#              "steady_periods" list gives the [start, end] times of the constant speed phases of the measurement.
+#              object per line: {"name": ..., "samples": [[time, accel_x, accel_y, accel_z], ...]}, and
+#              optional details about how the measurement was made: "sensor", "printer", "test", "shaketune_version" and
+#              "steady_periods", the [start, end] times of its constant speed phases.
 #              The legacy raw accelerometer CSV files from Klipper can also be read.
 
 import json
@@ -14,7 +15,7 @@ import uuid
 from array import array
 from io import TextIOWrapper
 from pathlib import Path
-from typing import List, TypedDict
+from typing import Any, Dict, List, TypedDict
 
 import numpy as np
 from zstandard import ZstdCompressor, ZstdDecompressor
@@ -29,6 +30,10 @@ class _RequiredFields(TypedDict):
 
 
 class Measurement(_RequiredFields, total=False):
+    shaketune_version: str
+    sensor: Dict[str, Any]
+    printer: Dict[str, Any]
+    test: Dict[str, Any]
     steady_periods: List[List[float]]
 
 
@@ -42,7 +47,7 @@ class StdataWriter:
         self._compressor = ZstdCompressor(level=COMPRESSION_LEVEL).stream_writer(self._file)
         self._in_measurement = False
         self._has_samples = False
-        self._steady_periods = None
+        self._details = {}
 
     def __enter__(self) -> 'StdataWriter':
         return self
@@ -56,7 +61,7 @@ class StdataWriter:
         self._compressor.write(f'{{"name": {json.dumps(name)}, "samples": ['.encode())
         self._in_measurement = True
         self._has_samples = False
-        self._steady_periods = None
+        self._details = {}
 
     def add_samples(self, samples: array) -> None:
         rows = json.dumps([samples[i : i + 4].tolist() for i in range(0, len(samples), 4)])[1:-1]
@@ -64,8 +69,8 @@ class StdataWriter:
         self._has_samples = True
 
     # Written at the end of the measurement, as its samples are already being written
-    def set_steady_periods(self, periods: List[List[float]]) -> None:
-        self._steady_periods = periods
+    def add_details(self, details: Dict[str, Any]) -> None:
+        self._details.update(details)
 
     def commit(self) -> None:
         self._end_measurement()
@@ -74,8 +79,8 @@ class StdataWriter:
 
     def _end_measurement(self) -> None:
         if self._in_measurement:
-            periods = f', "steady_periods": {json.dumps(self._steady_periods)}' if self._steady_periods else ''
-            self._compressor.write(f']{periods}}}\n'.encode())
+            details = ''.join(f', {json.dumps(key)}: {json.dumps(value)}' for key, value in self._details.items())
+            self._compressor.write(f']{details}}}\n'.encode())
             self._in_measurement = False
 
 

@@ -100,8 +100,8 @@ def compare_belts_responses(gcmd, klipper_config, start_worker: Callable[..., Wo
             toolhead.wait_moves()
 
             ConsoleOutput.print(f'Measuring {config["label"]}...')
-            with recorder.record(config['label']):
-                test_params = vibrate_axis(
+            with recorder.record(config['label']) as details:
+                test_params, details['test'] = vibrate_axis(
                     toolhead,
                     gcode,
                     config['direction'],

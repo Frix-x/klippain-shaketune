@@ -14,9 +14,9 @@ import subprocess
 import sys
 from collections import deque
 from pathlib import Path
-from typing import List, Tuple
+from typing import Any, Dict
 
-from .helpers.worker_protocol import GRAPH, JOB, MEASUREMENT, PERIODS, SAMPLES, encode, encode_json
+from .helpers.worker_protocol import DETAILS, GRAPH, JOB, MEASUREMENT, SAMPLES, encode, encode_json
 from .shaketune_config import ShakeTuneConfig
 
 RETRY_INTERVAL = 0.05  # seconds before writing again to a full pipe
@@ -74,8 +74,8 @@ class WorkerClient:
     def add_samples(self, samples: bytes) -> None:
         self._send(encode(SAMPLES, samples))
 
-    def set_steady_periods(self, periods: List[Tuple[float, float]]) -> None:
-        self._send(encode_json(PERIODS, periods))
+    def add_details(self, details: Dict[str, Any]) -> None:
+        self._send(encode_json(DETAILS, details))
 
     # Create the graph from everything recorded so far, and wait for it without blocking the host
     def create_graph(self, **options) -> None:

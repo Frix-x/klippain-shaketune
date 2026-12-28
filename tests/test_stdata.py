@@ -27,19 +27,21 @@ def test_measurements_written_in_chunks_are_read_back(tmp_path):
     assert list(tmp_path.iterdir()) == [file]
 
 
-def test_steady_periods_only_belong_to_their_measurement(tmp_path):
+def test_details_only_belong_to_their_measurement(tmp_path):
     file = tmp_path / 'test.stdata'
     with StdataWriter(file) as writer:
         for name in ('first', 'second'):
             writer.start_measurement(name)
             if name == 'first':
-                writer.set_steady_periods([[1.5, 2.5], [3.5, 4.5]])
+                writer.add_details({'steady_periods': [[1.5, 2.5], [3.5, 4.5]]})
+                writer.add_details({'sensor': {'name': 'adxl345 "hotend"', 'rate': 3200}})
             writer.add_samples(array('d', SAMPLES.ravel()))
         writer.commit()
     first, second = load_measurements([file])
     assert first['steady_periods'] == [[1.5, 2.5], [3.5, 4.5]]
+    assert first['sensor'] == {'name': 'adxl345 "hotend"', 'rate': 3200}
     np.testing.assert_array_equal(first['samples'], SAMPLES)
-    assert 'steady_periods' not in second
+    assert second.keys() == {'name', 'samples'}
 
 
 def test_uncommitted_file_is_deleted(tmp_path):
