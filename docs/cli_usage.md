@@ -61,7 +61,7 @@ All commands support these common options:
 
 - `-o, --output`: Output filename (required)
 - `--max_freq`: Maximum frequency for analysis (Hz)
-- `--dpi`: Graph resolution (default: 300)
+- `--dpi`: Graph resolution (default: 150)
 
 ## Command Examples
 

@@ -6,9 +6,9 @@
 # File: static_graph_creator.py
 # Description: Static frequency graph creator implementation
 
-from typing import Optional
+from typing import List, Optional
 
-from ..helpers.accelerometer import MeasurementsManager
+from ..helpers.stdata import Measurement
 from ..shaketune_config import ShakeTuneConfig
 from .computations.static_frequency_computation import StaticFrequencyComputation
 from .graph_creator import GraphCreator
@@ -31,10 +31,10 @@ class StaticGraphCreator(GraphCreator):
         self._duration = duration
         self._accel_per_hz = accel_per_hz
 
-    def _create_computation(self, measurements_manager: MeasurementsManager) -> StaticFrequencyComputation:
+    def _create_computation(self, measurements: List[Measurement]) -> StaticFrequencyComputation:
         """Create the computation instance with proper configuration"""
         return StaticFrequencyComputation(
-            measurements=measurements_manager.get_measurements(),
+            measurements=measurements,
             freq=self._freq,
             duration=self._duration,
             max_freq=self._config.max_freq,

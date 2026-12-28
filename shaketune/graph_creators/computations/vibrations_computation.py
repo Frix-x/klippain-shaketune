@@ -13,8 +13,8 @@ from typing import List, Optional, Tuple
 
 import numpy as np
 
-from ...helpers.accelerometer import Measurement
-from ...helpers.common_func import compute_mechanical_parameters, detect_peaks, identify_low_energy_zones
+from ...helpers.stdata import Measurement
+from ...helpers.common_func import compute_mechanical_parameters, detect_peaks, identify_low_energy_zones, trapezoid
 from ...helpers.console_output import ConsoleOutput
 from ...helpers.motors_config_parser import Motor
 from .. import get_shaper_calibrate_module, process_accelerometer_data_compat
@@ -65,7 +65,7 @@ class VibrationsComputation:
         shaper_calibrate, _ = get_shaper_calibrate_module()
 
         for measurement in self.measurements:
-            data = np.array(measurement['samples'])
+            data = np.asarray(measurement['samples'])
             if data is None:
                 continue  # Measurement data is not in the expected format or is empty, skip it
 
@@ -88,7 +88,7 @@ class VibrationsComputation:
 
             # Store the interpolated PSD and integral values
             psds[angle][speed] = np.interp(target_freqs, first_freqs, psd_sum)
-            psds_sum[angle][speed] = np.trapz(psd_sum, first_freqs)
+            psds_sum[angle][speed] = trapezoid(psd_sum, first_freqs)
 
         measured_angles = sorted(psds_sum.keys())
         measured_speeds = sorted({speed for angle_speeds in psds_sum.values() for speed in angle_speeds.keys()})
@@ -106,7 +106,7 @@ class VibrationsComputation:
             spectrogram_data
         )
         motor_profiles, global_motor_profile = self._compute_motor_profiles(
-            target_freqs, psds, all_angles_energy, main_angles
+            target_freqs, psds, all_angles, all_angles_energy, main_angles
         )
 
         symmetry_factor = self._compute_symmetry_analysis(all_angles, spectrogram_data, main_angles)
@@ -221,7 +221,8 @@ class VibrationsComputation:
         self,
         freqs: np.ndarray,
         psds: dict,
-        all_angles_energy: dict,
+        all_angles: np.ndarray,
+        all_angles_energy: np.ndarray,
         measured_angles: Optional[List[int]] = None,
         energy_amplification_factor: int = 2,
     ) -> Tuple[dict, np.ndarray]:
@@ -242,10 +243,10 @@ class VibrationsComputation:
 
             # Calculate weights
             angle_energy = (
-                all_angles_energy[angle] ** energy_amplification_factor
+                np.interp(angle, all_angles, all_angles_energy) ** energy_amplification_factor
             )  # First weighting factor is based on the total vibrations of the machine at the specified angle
             curve_area = (
-                np.trapz(motor_profiles[angle], freqs) ** energy_amplification_factor
+                trapezoid(motor_profiles[angle], freqs) ** energy_amplification_factor
             )  # Additional weighting factor is based on the area under the current motor profile at this specified angle
             total_angle_weight = angle_energy * curve_area
 
@@ -272,43 +273,65 @@ class VibrationsComputation:
         # We want to project the motor vibrations measured on their own axes on the [0, 360] range
         spectrum_angles = np.linspace(0, 360, 720)  # One point every 0.5 degrees
         spectrum_speeds = np.linspace(min(measured_speeds), max(measured_speeds), len(measured_speeds) * 6)
-        spectrum_vibrations = np.zeros((len(spectrum_angles), len(spectrum_speeds)))
-
-        def get_interpolated_vibrations(data: dict, speed: float, speeds: List[float]) -> float:
-            idx = np.clip(np.searchsorted(speeds, speed, side='left'), 1, len(speeds) - 1)
-            lower_speed = speeds[idx - 1]
-            upper_speed = speeds[idx]
-            lower_vibrations = data.get(lower_speed, 0)
-            upper_vibrations = data.get(upper_speed, 0)
-            return lower_vibrations + (speed - lower_speed) * (upper_vibrations - lower_vibrations) / (
-                upper_speed - lower_speed
-            )
+        measured_speeds_arr = np.asarray(measured_speeds, dtype=float)
 
         # Precompute trigonometric values and constant before the loop
         angle_radians = np.deg2rad(spectrum_angles)
         cos_vals = np.cos(angle_radians)
         sin_vals = np.sin(angle_radians)
         sqrt_2_inv = 1 / math.sqrt(2)
+        speed_axis = spectrum_speeds[None, :]
 
-        # Compute the spectrum vibrations for each angle and speed combination
-        for target_angle_idx, (cos_val, sin_val) in enumerate(zip(cos_vals, sin_vals)):
-            for target_speed_idx, target_speed in enumerate(spectrum_speeds):
-                if kinematics in {'cartesian', 'limited_cartesian', 'corexz', 'limited_corexz'}:
-                    speed_1 = np.abs(target_speed * cos_val)
-                    speed_2 = np.abs(target_speed * sin_val)
-                elif kinematics in {'corexy', 'limited_corexy'}:
-                    speed_1 = np.abs(target_speed * (cos_val + sin_val) * sqrt_2_inv)
-                    speed_2 = np.abs(target_speed * (cos_val - sin_val) * sqrt_2_inv)
+        if kinematics in {'cartesian', 'limited_cartesian', 'corexz', 'limited_corexz'}:
+            speed_1 = np.abs(cos_vals[:, None] * speed_axis)
+            speed_2 = np.abs(sin_vals[:, None] * speed_axis)
+        elif kinematics in {'corexy', 'limited_corexy'}:
+            speed_1 = np.abs(((cos_vals + sin_vals) * sqrt_2_inv)[:, None] * speed_axis)
+            speed_2 = np.abs(((cos_vals - sin_vals) * sqrt_2_inv)[:, None] * speed_axis)
+        else:
+            raise ValueError(f'Unsupported kinematics for vibrations spectrogram: {kinematics}')
 
-                vibrations_1 = get_interpolated_vibrations(data[measured_angles[0]], speed_1, measured_speeds)
-                vibrations_2 = get_interpolated_vibrations(data[measured_angles[1]], speed_2, measured_speeds)
-                spectrum_vibrations[target_angle_idx, target_speed_idx] = vibrations_1 + vibrations_2
+        # Interpolate both measured motor curves in one batch per motor instead of per cell.
+        vibrations_1_curve = np.array([data[measured_angles[0]].get(speed, 0) for speed in measured_speeds_arr], dtype=float)
+        vibrations_2_curve = np.array([data[measured_angles[1]].get(speed, 0) for speed in measured_speeds_arr], dtype=float)
+
+        spectrum_vibrations = self._interp_with_linear_extrapolation(
+            speed_1.ravel(), measured_speeds_arr, vibrations_1_curve
+        ).reshape(speed_1.shape)
+        spectrum_vibrations += self._interp_with_linear_extrapolation(
+            speed_2.ravel(), measured_speeds_arr, vibrations_2_curve
+        ).reshape(speed_2.shape)
 
         return spectrum_angles, spectrum_speeds, spectrum_vibrations
 
+    def _interp_with_linear_extrapolation(
+        self, target_speeds: np.ndarray, measured_speeds: np.ndarray, vibration_curve: np.ndarray
+    ) -> np.ndarray:
+        """Vectorized interpolation that preserves the old linear extrapolation behavior at both ends."""
+        if measured_speeds.size == 1:
+            return np.full_like(target_speeds, vibration_curve[0], dtype=float)
+
+        interpolated = np.interp(target_speeds, measured_speeds, vibration_curve)
+
+        left_mask = target_speeds < measured_speeds[0]
+        if np.any(left_mask):
+            left_slope = (vibration_curve[1] - vibration_curve[0]) / (measured_speeds[1] - measured_speeds[0])
+            interpolated[left_mask] = vibration_curve[0] + (target_speeds[left_mask] - measured_speeds[0]) * left_slope
+
+        right_mask = target_speeds > measured_speeds[-1]
+        if np.any(right_mask):
+            right_slope = (vibration_curve[-1] - vibration_curve[-2]) / (
+                measured_speeds[-1] - measured_speeds[-2]
+            )
+            interpolated[right_mask] = (
+                vibration_curve[-1] + (target_speeds[right_mask] - measured_speeds[-1]) * right_slope
+            )
+
+        return interpolated
+
     def _compute_angle_powers(self, spectrogram_data: np.ndarray) -> np.ndarray:
         """Compute angle powers from spectrogram data"""
-        angles_powers = np.trapz(spectrogram_data, axis=1)
+        angles_powers = trapezoid(spectrogram_data, axis=1)
 
         # Since we want to plot it on a continuous polar plot later on, we need to append parts of
         # the array to start and end of it to smooth transitions when doing the convolution
@@ -353,7 +376,7 @@ class VibrationsComputation:
         peak_speed_indices: dict,
         deletion_range: int,
     ) -> List[Tuple[int, int, float]]:
-        """Filter and split the good_speed ranges"""
+        """Filter and split the good_speed ranges, then sort them from the lowest to the highest energy"""
         # Process each range to filter out and split based on peak indices
         filtered_good_speeds = []
         for start, end, energy in good_speeds:
@@ -380,18 +403,18 @@ class VibrationsComputation:
 
         # Sorting by start point once and then merge overlapping ranges
         sorted_ranges = sorted(filtered_good_speeds, key=lambda x: x[0])
-        merged_ranges = [sorted_ranges[0]]
+        merged_ranges = []
 
-        for current in sorted_ranges[1:]:
-            last_merged_start, last_merged_end, last_merged_energy = merged_ranges[-1]
-            if current[0] <= last_merged_end:
+        for current in sorted_ranges:
+            if merged_ranges and current[0] <= merged_ranges[-1][1]:
+                last_merged_start, last_merged_end, last_merged_energy = merged_ranges[-1]
                 new_end = max(last_merged_end, current[1])
                 new_energy = min(last_merged_energy, current[2])
                 merged_ranges[-1] = (last_merged_start, new_end, new_energy)
             else:
                 merged_ranges.append(current)
 
-        return merged_ranges
+        return sorted(merged_ranges, key=lambda x: x[2])
 
     def _compute_symmetry_analysis(
         self, all_angles: np.ndarray, spectrogram_data: np.ndarray, measured_angles: Optional[List[int]] = None
@@ -417,17 +440,17 @@ class VibrationsComputation:
 
         # Compute the correlation coefficient between the two segments of spectrogram
         correlation = np.corrcoef(segment_1_flattened, segment_2_flattened)[0, 1]
-        percentage_correlation_biased = (100 * np.power(correlation, 0.75)) + 10
+        percentage_correlation_biased = (100 * np.power(max(correlation, 0), 0.75)) + 10
 
-        return np.clip(0, 100, percentage_correlation_biased)
+        return np.clip(percentage_correlation_biased, 0, 100)
 
     def _extract_angle_and_speed(self, logname: str) -> Tuple[float, float]:
         """Extract from the measurement name the angle and speed of the tested movement"""
         try:
-            match = re.search(r'an(\d+)_\d+sp(\d+)_\d+', os.path.basename(logname))
+            match = re.search(r'an(\d+)_(\d+)sp(\d+)_(\d+)', os.path.basename(logname))
             if match:
-                angle = match.group(1)
-                speed = match.group(2)
+                angle = f'{match.group(1)}.{match.group(2)}'
+                speed = f'{match.group(3)}.{match.group(4)}'
             else:
                 raise ValueError(
                     f'File {logname} does not match expected format. Clean your /tmp folder and start again!'

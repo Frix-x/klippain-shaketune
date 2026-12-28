@@ -10,16 +10,22 @@
 
 from typing import Any, Dict, List, Optional
 
-TRINAMIC_DRIVERS = ['tmc2130', 'tmc2208', 'tmc2209', 'tmc2240', 'tmc2660', 'tmc5160']
+TRINAMIC_DRIVERS = ['tmc2130', 'tmc2208', 'tmc2209', 'tmc2240', 'tmc2660', 'tmc5160', 'tmc5262']
 MOTORS = ['stepper_x', 'stepper_y', 'stepper_x1', 'stepper_y1', 'stepper_z', 'stepper_z1', 'stepper_z2', 'stepper_z3']
 RELEVANT_TMC_REGISTERS = ['CHOPCONF', 'PWMCONF', 'COOLCONF', 'TPWMTHRS', 'TCOOLTHRS']
 
 
 class Motor:
-    def __init__(self, name: str):
+    def __init__(
+        self, name: str, registers: Optional[Dict[str, Dict[str, Any]]] = None, config: Optional[Dict[str, Any]] = None
+    ):
         self.name: str = name
-        self._registers: Dict[str, Dict[str, Any]] = {}
-        self._config: Dict[str, Any] = {}
+        self._registers: Dict[str, Dict[str, Any]] = registers if registers is not None else {}
+        self._config: Dict[str, Any] = config if config is not None else {}
+
+    # JSON compatible representation, used to give the motors to the worker process
+    def to_dict(self) -> Dict[str, Any]:
+        return {'name': self.name, 'registers': self._registers, 'config': self._config}
 
     def set_register(self, register: str, value_dict: dict) -> None:
         # First we filter out entries with a value of 0 to avoid having too much uneeded data
@@ -166,6 +172,8 @@ class MotorsConfigParser:
                 if tmc_cmdhelper.read_translate is not None:
                     register, val = tmc_cmdhelper.read_translate(register, val)
                 fields_string = self._extract_register_values(tmc_cmdhelper, register, val)
+            else:
+                continue
 
             motor.set_register(register, fields_string)
 

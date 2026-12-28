@@ -6,10 +6,10 @@
 # File: belts_graph_creator.py
 # Description: Belts graph creator implementation
 
-from typing import Optional
+from typing import List, Optional
 
-from ..helpers.accelerometer import MeasurementsManager
 from ..helpers.resonance_test import testParams
+from ..helpers.stdata import Measurement
 from ..shaketune_config import ShakeTuneConfig
 from .computations.belts_computation import BeltsComputation
 from .graph_creator import GraphCreator
@@ -37,10 +37,10 @@ class BeltsGraphCreator(GraphCreator):
         self._test_params = test_params
         self._max_scale = max_scale
 
-    def _create_computation(self, measurements_manager: MeasurementsManager) -> BeltsComputation:
+    def _create_computation(self, measurements: List[Measurement]) -> BeltsComputation:
         """Create the computation instance with proper configuration"""
         return BeltsComputation(
-            measurements=measurements_manager.get_measurements(),
+            measurements=measurements,
             kinematics=self._kinematics,
             max_freq=self._config.max_freq,
             test_params=self._test_params,

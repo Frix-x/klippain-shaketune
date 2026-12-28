@@ -15,11 +15,16 @@ Call the `CREATE_VIBRATIONS_PROFILE` macro with the speed range you want to meas
 |-----------:|---------------|-------------|
 |SIZE|100|diameter in mm of the circle in which the recorded movements take place|
 |Z_HEIGHT|20|Z height to put the toolhead before starting the movements. Be careful, if your accelerometer is mounted under the nozzle, increase it to avoid crashing it on the bed of the machine|
+|MIN_SPEED|2|minimum speed of the toolhead in mm/s for the start of the analysis. Increase this on underpowered systems if you experience accelerometer data timeouts at very low speeds|
 |MAX_SPEED|200|maximum speed of the toolhead in mm/s to record for analysis|
 |SPEED_INCREMENT|2|toolhead speed increments in mm/s between each movement|
 |ACCEL|3000|accel in mm/s^2 used for all moves. Try to keep it relatively low to avoid dynamic effects that alter the measurements, but high enough to achieve a constant speed for >~70% of the segments. 3000 is a reasonable default for most printers, unless you want to record at very high speed, in which case you will want to increase SIZE and decrease ACCEL a bit.|
 |TRAVEL_SPEED|120|speed in mm/s used for all the travels moves|
 |ACCEL_CHIP|None|accelerometer chip name from your Klipper config that you want to force for the test|
+
+  > **Note**:
+  >
+  > If the test stops with `Unable to obtain 'spi_transfer_response' response`, try a lower SPI speed for your accelerometer by adding `spi_speed: 500000` to its section (`[adxl345]`, `[lis2dw]`, etc.) in your Klipper config. If the error is still there, check the wiring of the accelerometer.
 
 The `CREATE_VIBRATIONS_PROFILE` macro results are constituted of a set of 6 plots. At the top of the figure you can also see all the detected motor, current and TMC driver parameters. These notes are just for reference in case you want to tinker with them and don't forget what you changed between each run of the macro.
 
@@ -82,8 +87,8 @@ However, if you want to go the rabbit hole, as the data in these graphs largely 
 
 For individuals inclined to reach the bottom of the rabbit hole and that want to handle this manually, the use of an oscilloscope is mandatory. Majority of the necessary resources are available directly on the Trinamics TMC website:
   1. You should first consult the datasheet specific to your TMC model for guidance on parameter names and their respective uses.
-  2. Then to tune the parameters, have a look at the application notes available on their platform, especially [AN001](https://www.trinamic.com/fileadmin/assets/Support/AppNotes/AN001-SpreadCycle.pdf), [AN002](https://www.trinamic.com/fileadmin/assets/Support/AppNotes/AN002-StallGuard2.pdf), [AN003](https://www.trinamic.com/fileadmin/assets/Support/AppNotes/AN003_-_DcStep_Basics_and_Wizard.pdf) and [AN009](https://www.trinamic.com/fileadmin/assets/Support/AppNotes/AN009_Tuning_coolStep.pdf).
-  3. For a more comprehensive understanding, you might also want to explore [AN015](https://www.trinamic.com/fileadmin/assets/Support/AppNotes/AN015-StealthChop_Performance.pdf) and [AN021](https://www.trinamic.com/fileadmin/assets/Support/AppNotes/AN021-StealthChop_Performance_comparison_V1.12.pdf ), although they are more geared towards enhancing comprehension than calibration, akin to the TMC datasheet.
+  2. Then to tune the parameters, have a look at the application notes available on their platform, especially [AN001](https://www.analog.com/en/resources/app-notes/an-001.html), [AN002](https://www.analog.com/en/resources/app-notes/an-002.html), [AN003](https://www.analog.com/en/resources/app-notes/an-003.html) and [AN009](https://web.archive.org/web/20220706222150/https://www.trinamic.com/fileadmin/assets/Support/AppNotes/AN009_Tuning_coolStep.pdf).
+  3. For a more comprehensive understanding, you might also want to explore [AN015](https://www.analog.com/en/resources/app-notes/an-015.html) and [AN021](https://web.archive.org/web/20230404193136/https://www.trinamic.com/fileadmin/assets/Support/AppNotes/AN021-StealthChop_Performance_comparison_V1.12.pdf), although they are more geared towards enhancing comprehension than calibration, akin to the TMC datasheet.
 
 For reference, the default settings used in Klipper are:
 ```

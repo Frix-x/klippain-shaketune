@@ -6,9 +6,9 @@
 # File: axes_map_graph_creator.py
 # Description: Axes map graph creator implementation
 
-from typing import Optional
+from typing import List, Optional
 
-from ..helpers.accelerometer import MeasurementsManager
+from ..helpers.stdata import Measurement
 from ..shaketune_config import ShakeTuneConfig
 from .computations.axes_map_computation import AxesMapComputation
 from .graph_creator import GraphCreator
@@ -29,10 +29,10 @@ class AxesMapGraphCreator(GraphCreator):
         self._accel = accel
         self._current_axes_map = current_axes_map
 
-    def _create_computation(self, measurements_manager: MeasurementsManager) -> AxesMapComputation:
+    def _create_computation(self, measurements: List[Measurement]) -> AxesMapComputation:
         """Create the computation instance with proper configuration"""
         return AxesMapComputation(
-            measurements=measurements_manager.get_measurements(),
+            measurements=measurements,
             accel=self._accel,
             st_version=self._version,
             current_axes_map=self._current_axes_map,

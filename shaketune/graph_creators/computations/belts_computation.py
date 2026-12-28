@@ -10,7 +10,7 @@ from typing import Any, List, NamedTuple, Optional, Tuple
 
 import numpy as np
 
-from ...helpers.accelerometer import Measurement
+from ...helpers.stdata import Measurement
 from ...helpers.common_func import detect_peaks
 from ...helpers.console_output import ConsoleOutput
 from .. import get_shaper_calibrate_module, process_accelerometer_data_compat
@@ -57,7 +57,7 @@ class BeltsComputation:
                 f'measurements named {[meas.get("name", "unknown") for meas in self.measurements]}'
             )
 
-        datas = [np.array(m['samples']) for m in self.measurements if m['samples'] is not None]
+        datas = [np.asarray(m['samples']) for m in self.measurements if m['samples'] is not None]
 
         # Get belt names for labels
         belt_info = {'A': ' (axis 1,-1)', 'B': ' (axis 1, 1)'}
@@ -96,7 +96,7 @@ class BeltsComputation:
         mhi = None
         if self.kinematics in {'limited_corexy', 'corexy', 'limited_corexz', 'corexz'}:
             correlation = np.corrcoef(signal1.psd, signal2.psd)[0, 1]
-            similarity_factor = correlation * 100
+            similarity_factor = np.nan_to_num(correlation) * 100
             similarity_factor = np.clip(similarity_factor, 0, 100)
             ConsoleOutput.print(f'Belts estimated similarity: {similarity_factor:.1f}%')
 
@@ -235,15 +235,10 @@ class BeltsComputation:
     def _mhi_lut(self, mhi: float) -> str:
         """Convert MHI value to textual description"""
         ranges = [
-            (70, 100, 'Excellent mechanical health'),
-            (55, 70, 'Good mechanical health'),
-            (45, 55, 'Acceptable mechanical health'),
-            (30, 45, 'Potential signs of a mechanical issue'),
-            (15, 30, 'Likely a mechanical issue'),
-            (0, 15, 'Mechanical issue detected'),
+            (70, 'Excellent mechanical health'),
+            (55, 'Good mechanical health'),
+            (45, 'Acceptable mechanical health'),
+            (30, 'Potential signs of a mechanical issue'),
+            (15, 'Likely a mechanical issue'),
         ]
-        mhi = np.clip(mhi, 0, 100)
-        return next(
-            (message for lower, upper, message in ranges if lower < mhi <= upper),
-            'Unknown mechanical health',
-        )
+        return next((message for lower, message in ranges if mhi > lower), 'Mechanical issue detected')

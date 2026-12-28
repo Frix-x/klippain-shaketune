@@ -6,9 +6,9 @@
 # File: shaper_graph_creator.py
 # Description: Input shaper graph creator implementation
 
-from typing import Any, Optional
+from typing import Any, List, Optional
 
-from ..helpers.accelerometer import MeasurementsManager
+from ..helpers.stdata import Measurement
 from ..shaketune_config import ShakeTuneConfig
 from .computations.shaper_computation import ShaperComputation
 from .graph_creator import GraphCreator
@@ -39,10 +39,10 @@ class ShaperGraphCreator(GraphCreator):
         self._test_params = test_params
         self._max_scale = max_scale
 
-    def _create_computation(self, measurements_manager: MeasurementsManager) -> ShaperComputation:
+    def _create_computation(self, measurements: List[Measurement]) -> ShaperComputation:
         """Create the computation instance with proper configuration"""
         return ShaperComputation(
-            measurements=measurements_manager.get_measurements(),
+            measurements=measurements,
             max_smoothing=self._max_smoothing,
             scv=self._scv,
             max_freq=self._config.max_freq,

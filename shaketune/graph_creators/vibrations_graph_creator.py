@@ -6,10 +6,10 @@
 # File: vibrations_graph_creator.py
 # Description: Machine vibrations graph creator implementation
 
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
-from ..helpers.accelerometer import MeasurementsManager
 from ..helpers.motors_config_parser import Motor
+from ..helpers.stdata import Measurement
 from ..shaketune_config import ShakeTuneConfig
 from .computations.vibrations_computation import VibrationsComputation
 from .graph_creator import GraphCreator
@@ -30,17 +30,17 @@ class VibrationsGraphCreator(GraphCreator):
         self,
         kinematics: str,
         accel: Optional[float] = None,
-        motors: Optional[List[Motor]] = None,
+        motors: Optional[List[Dict[str, Any]]] = None,
     ) -> None:
         """Configure the vibrations analysis parameters"""
         self._kinematics = kinematics
         self._accel = accel
-        self._motors = motors
+        self._motors = [Motor(**motor) for motor in motors] if motors is not None else None
 
-    def _create_computation(self, measurements_manager: MeasurementsManager) -> VibrationsComputation:
+    def _create_computation(self, measurements: List[Measurement]) -> VibrationsComputation:
         """Create the computation instance with proper configuration"""
         return VibrationsComputation(
-            measurements=measurements_manager.get_measurements(),
+            measurements=measurements,
             kinematics=self._kinematics,
             accel=self._accel,
             max_freq=self._config.max_freq_vibrations,

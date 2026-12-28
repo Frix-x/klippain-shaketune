@@ -23,6 +23,20 @@ from collections import namedtuple
 
 from ..helpers.compat import KlipperCompatibility
 from ..helpers.console_output import ConsoleOutput
+from ..helpers.printer_state import lifted_axis_limits, motion_settings
+
+PAUSE_INTERVAL = 0.25  # seconds of motion queued between two pauses
+PAUSE_DURATION = 0.01  # seconds
+
+# Constant used to define the standard axis direction and names
+AXIS_CONFIG = [
+    {'axis': 'x', 'direction': (1, 0, 0), 'label': 'axis_X'},
+    {'axis': 'y', 'direction': (0, 1, 0), 'label': 'axis_Y'},
+    {'axis': 'a', 'direction': (1, -1, 0), 'label': 'belt_A'},
+    {'axis': 'b', 'direction': (1, 1, 0), 'label': 'belt_B'},
+    {'axis': 'corexz_x', 'direction': (1, 0, 1), 'label': 'belt_X'},
+    {'axis': 'corexz_z', 'direction': (-1, 0, 1), 'label': 'belt_Z'},
+]
 
 testParams = namedtuple(
     'testParams', ['mode', 'min_freq', 'max_freq', 'accel_per_hz', 'hz_per_sec', 'sweeping_accel', 'sweeping_period']
@@ -50,24 +64,23 @@ class BaseVibrationGenerator:
         if hz_per_sec is not None:
             self.hz_per_sec = hz_per_sec
 
-    def get_max_freq(self):
-        return self.freq_end
+    def get_max_accel(self):
+        return self.accel_per_hz * self.freq_end
 
+    # Yield the segments of the test one by one, as preparing them all at once would stall the host
     def gen_test(self):
         freq = self.freq_start
-        result = []
         sign = 1.0
         time = 0.0
         while freq <= self.freq_end + 0.000001:
             t_seg = 0.25 / freq
             accel = self.accel_per_hz * freq
             time += t_seg
-            result.append((time, sign * accel, freq))
+            yield time, sign * accel, freq
             time += t_seg
-            result.append((time, -sign * accel, freq))
+            yield time, -sign * accel, freq
             freq += 2.0 * t_seg * self.hz_per_sec
             sign = -sign
-        return result
 
 
 # This class is a derivative of BaseVibrationGenerator that adds slow sweeping acceleration to the test sequences (new style)
@@ -93,16 +106,19 @@ class SweepingVibrationGenerator(BaseVibrationGenerator):
         if sweeping_period is not None:
             self.sweeping_period = sweeping_period
 
+    def get_max_accel(self):
+        return super().get_max_accel() + (self.sweeping_accel if self.sweeping_period else 0.0)
+
     def gen_test(self):
         base_seq = super().gen_test()
         if not self.sweeping_period:
-            # If sweeping_period == 0, just return base sequence (old style pulse-only test)
-            return base_seq
+            # If sweeping_period == 0, just use the base sequence (old style pulse-only test)
+            yield from base_seq
+            return
 
         accel_fraction = math.sqrt(2.0) * 0.125
         t_rem = self.sweeping_period * accel_fraction
         sweeping_accel = self.sweeping_accel
-        result = []
         last_t = 0.0
         sig = 1.0
         accel_fraction += 0.25
@@ -111,16 +127,14 @@ class SweepingVibrationGenerator(BaseVibrationGenerator):
             t_seg = next_t - last_t
             while t_rem <= t_seg:
                 last_t += t_rem
-                result.append((last_t, accel + sweeping_accel * sig, freq))
+                yield last_t, accel + sweeping_accel * sig, freq
                 t_seg -= t_rem
                 t_rem = self.sweeping_period * accel_fraction
                 accel_fraction = 0.5
                 sig = -sig
             t_rem -= t_seg
-            result.append((next_t, accel + sweeping_accel * sig, freq))
+            yield next_t, accel + sweeping_accel * sig, freq
             last_t = next_t
-
-        return result
 
 
 # This class is a specialized generator for maintaining a single fixed frequency of vibration for a given duration.
@@ -137,21 +151,18 @@ class StaticFrequencyVibrationGenerator(BaseVibrationGenerator):
         accel = self.accel_per_hz * freq
         sign = 1.0
         time = 0.0
-        result = []
         # We'll produce pulses until we exceed the specified duration
         while time < self.duration:
             time += t_seg
             if time > self.duration:
                 break
-            result.append((time, sign * accel, freq))
+            yield time, sign * accel, freq
 
             time += t_seg
             if time > self.duration:
                 break
-            result.append((time, -sign * accel, freq))
+            yield time, -sign * accel, freq
             sign = -sign
-
-        return result
 
 
 # This class manages and executes resonance tests, handling both old and new Klipper logic
@@ -188,103 +199,86 @@ class ResonanceTestManager:
             gen = SweepingVibrationGenerator(final_min_f, final_max_f, final_aph, final_hps, s_accel, s_period)
             test_params = testParams('SWEEPING', final_min_f, final_max_f, final_aph, final_hps, s_accel, s_period)
 
-        test_seq = gen.gen_test()
-        self._run_test_sequence(axis_direction, test_seq)
+        self._run_test_sequence(axis_direction, gen)
         self.toolhead.wait_moves()
         return test_params
 
     def vibrate_axis_at_static_freq(self, axis_direction, freq, duration, accel_per_hz) -> testParams:
         gen = StaticFrequencyVibrationGenerator(freq, accel_per_hz, duration)
-        test_seq = gen.gen_test()
-        self._run_test_sequence(axis_direction, test_seq)
+        self._run_test_sequence(axis_direction, gen)
         self.toolhead.wait_moves()
         return testParams('static', freq, freq, accel_per_hz, None, None, None)
 
-    def _run_test_sequence(self, axis_direction, test_seq):
+    def _run_test_sequence(self, axis_direction, generator):
         toolhead = self.toolhead
-        gcode = self.gcode
+        old_max_accel = toolhead.get_status(self.reactor.monotonic())['max_accel']
+        with motion_settings(toolhead.printer, generator.get_max_accel()):
+            with lifted_axis_limits(toolhead.get_kinematics()):
+                self._queue_moves(axis_direction, generator.gen_test(), old_max_accel)
+
+    def _queue_moves(self, axis_direction, test_seq, old_max_accel):
+        toolhead = self.toolhead
         reactor = self.reactor
-        systime = reactor.monotonic()
-        toolhead_info = toolhead.get_status(systime)
-        X, Y, Z, E = toolhead.get_position()
-
-        old_max_accel = toolhead_info['max_accel']
-
-        # Set velocity limits
-        max_accel = max(abs(a) for _, a, _ in test_seq) if test_seq else old_max_accel
-        if 'minimum_cruise_ratio' in toolhead_info:  # minimum_cruise_ratio found: Klipper >= v0.12.0-239
-            old_mcr = toolhead_info['minimum_cruise_ratio']
-            gcode.run_script_from_command(f'SET_VELOCITY_LIMIT ACCEL={max_accel} MINIMUM_CRUISE_RATIO=0')
-        else:  # minimum_cruise_ratio not found: Klipper < v0.12.0-239
-            old_mcr = None
-            gcode.run_script_from_command(f'SET_VELOCITY_LIMIT ACCEL={max_accel}')
-
-        # Disable input shaper if present
-        input_shaper = self.toolhead.printer.lookup_object('input_shaper', None)
-        if input_shaper is not None:
-            input_shaper.disable_shaping()
-            ConsoleOutput.print('Disabled [input_shaper] for resonance testing')
-
+        X, Y, Z, *extra_axes = toolhead.get_position()
         normalized_direction = self._normalize_direction(axis_direction)
         last_v = 0.0
         last_t = 0.0
         last_v2 = 0.0
         last_freq = 0.0
+        last_pause_t = 0.0
 
         for next_t, accel, freq in test_seq:
             t_seg = next_t - last_t
-            self.compat.set_toolhead_acceleration(self.gcode, accel)
-            v = last_v + accel * t_seg
+            if abs(accel) < 1e-6:
+                # The hosts reject a null acceleration, and a move at constant velocity does not need one
+                v = last_v
+                d = v * t_seg
+            else:
+                self.compat.set_toolhead_acceleration(self.gcode, accel)
+                v = last_v + accel * t_seg
+                if abs(v) < 1e-6:
+                    v = 0.0
+                d = (v * v - last_v2) * (0.5 / accel)
             abs_v = abs(v)
-            if abs_v < 1e-6:
-                v = abs_v = 0.0
             abs_last_v = abs(last_v)
-
-            v2 = v * v
-            half_inv_accel = 0.5 / accel if accel != 0 else 0.0
-            d = (v2 - last_v2) * half_inv_accel if accel != 0 else 0.0
             dX, dY, dZ = self._project_distance(d, normalized_direction)
             nX, nY, nZ = X + dX, Y + dY, Z + dZ
 
-            if self.compat.can_limit_junction_speed():
-                toolhead.limit_next_junction_speed(abs_last_v)
-
-            # If direction changed sign, must pass through zero velocity
-            if v * last_v < 0:
-                d_decel = -last_v2 * half_inv_accel if accel != 0 else 0.0
-                decel_x, decel_y, decel_z = self._project_distance(d_decel, normalized_direction)
-                toolhead.move([X + decel_x, Y + decel_y, Z + decel_z, E], abs_last_v)
-                toolhead.move([nX, nY, nZ, E], abs_v)
+            if abs_v == 0.0 and abs_last_v == 0.0:
+                toolhead.dwell(t_seg)
             else:
-                toolhead.move([nX, nY, nZ, E], max(abs_v, abs_last_v))
+                if self.compat.can_limit_junction_speed():
+                    toolhead.limit_next_junction_speed(abs_last_v)
+
+                # If direction changed sign, must pass through zero velocity
+                if v * last_v < 0:
+                    d_decel = -last_v2 * (0.5 / accel)
+                    decel_x, decel_y, decel_z = self._project_distance(d_decel, normalized_direction)
+                    toolhead.move([X + decel_x, Y + decel_y, Z + decel_z, *extra_axes], abs_last_v)
+                    toolhead.move([nX, nY, nZ, *extra_axes], abs_v)
+                else:
+                    toolhead.move([nX, nY, nZ, *extra_axes], max(abs_v, abs_last_v))
 
             if math.floor(freq) > math.floor(last_freq):
                 ConsoleOutput.print(f'Testing frequency: {freq:.1f} Hz')
-                reactor.pause(reactor.monotonic() + 0.01)
+
+            # Let the host do its other tasks regularly, as there can be hundreds of moves per second
+            if next_t - last_pause_t >= PAUSE_INTERVAL:
+                reactor.pause(reactor.monotonic() + PAUSE_DURATION)
+                last_pause_t = next_t
 
             X, Y, Z = nX, nY, nZ
             last_t = next_t
             last_v = v
-            last_v2 = v2
+            last_v2 = v * v
             last_freq = freq
 
-        # Decelerate if needed
+        # Decelerate to a stop in the direction of motion
         if last_v != 0.0:
-            d_decel = -0.5 * last_v2 / old_max_accel if old_max_accel != 0 else 0
+            d_decel = 0.5 * last_v * abs(last_v) / old_max_accel
             ddX, ddY, ddZ = self._project_distance(d_decel, normalized_direction)
             self.compat.set_toolhead_acceleration(self.gcode, old_max_accel)
-            toolhead.move([X + ddX, Y + ddY, Z + ddZ, E], abs(last_v))
-
-        # Restore the previous acceleration values
-        if old_mcr is not None:  # minimum_cruise_ratio found: Klipper >= v0.12.0-239
-            gcode.run_script_from_command(f'SET_VELOCITY_LIMIT ACCEL={old_max_accel} MINIMUM_CRUISE_RATIO={old_mcr}')
-        else:  # minimum_cruise_ratio not found: Klipper < v0.12.0-239
-            gcode.run_script_from_command(f'SET_VELOCITY_LIMIT ACCEL={old_max_accel}')
-
-        # Re-enable input shaper if disabled
-        if input_shaper is not None:
-            input_shaper.enable_shaping()
-            ConsoleOutput.print('Re-enabled [input_shaper]')
+            toolhead.move([X + ddX, Y + ddY, Z + ddZ, *extra_axes], abs(last_v))
 
     @staticmethod
     def _normalize_direction(direction):

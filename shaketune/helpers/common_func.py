@@ -9,41 +9,12 @@
 
 
 import math
-from pathlib import Path
 
 import numpy as np
 
-# Constant used to define the standard axis direction and names
-AXIS_CONFIG = [
-    {'axis': 'x', 'direction': (1, 0, 0), 'label': 'axis_X'},
-    {'axis': 'y', 'direction': (0, 1, 0), 'label': 'axis_Y'},
-    {'axis': 'a', 'direction': (1, -1, 0), 'label': 'belt_A'},
-    {'axis': 'b', 'direction': (1, 1, 0), 'label': 'belt_B'},
-    {'axis': 'corexz_x', 'direction': (1, 0, 1), 'label': 'belt_X'},
-    {'axis': 'corexz_z', 'direction': (-1, 0, 1), 'label': 'belt_Z'},
-]
+# NumPy 2.0 renamed trapz to trapezoid
+trapezoid = np.trapezoid if hasattr(np, 'trapezoid') else np.trapz
 
-
-# This is used to print the current S&T version on top of the png graph file
-def get_git_version():
-    try:
-        # Get the absolute path of the script, resolving any symlinks
-        # Then get 2 times to parent dir to be at the git root folder
-        from git import GitCommandError, Repo
-
-        script_path = Path(__file__).resolve()
-        repo_path = script_path.parents[1]
-        repo = Repo(repo_path)
-
-        try:
-            version = repo.git.describe('--tags')
-        except GitCommandError:
-            # If no tag is found, use the simplified commit SHA instead
-            version = repo.head.commit.hexsha[:7]
-        return version
-
-    except Exception:
-        return None
 
 # Compute natural resonant frequency and damping ratio by using the half power bandwidth method with interpolated frequencies
 def compute_mechanical_parameters(psd, freqs, min_freq=None):
@@ -68,6 +39,7 @@ def compute_mechanical_parameters(psd, freqs, min_freq=None):
     fr = freqs[max_power_index]
     max_power = psd[max_power_index]
 
+    # Half power is max / 2 on a PSD, but its window widens narrow peaks, which overestimates low damping ratios
     half_power = max_power / math.sqrt(2)
     indices_below = np.where(psd[:max_power_index] <= half_power)[0]
     indices_above = np.where(psd[max_power_index:] <= half_power)[0]
@@ -127,7 +99,8 @@ def detect_peaks(data, indices, detection_threshold, relative_height_threshold=N
     # Refine peak positions on the original curve
     refined_peaks = []
     for peak in valid_peaks:
-        local_max = peak + np.argmax(data[max(0, peak - vicinity) : min(len(data), peak + vicinity + 1)]) - vicinity
+        start = max(0, peak - vicinity)
+        local_max = start + np.argmax(data[start : peak + vicinity + 1])
         refined_peaks.append(local_max)
 
     num_peaks = len(refined_peaks)

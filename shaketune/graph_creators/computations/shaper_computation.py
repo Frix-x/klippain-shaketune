@@ -10,7 +10,7 @@ from typing import Any, List, Optional
 
 import numpy as np
 
-from ...helpers.accelerometer import Measurement
+from ...helpers.stdata import Measurement
 from ...helpers.common_func import compute_mechanical_parameters, detect_peaks
 from ...helpers.console_output import ConsoleOutput
 from ...helpers.spectrogram import compute_spectrogram
@@ -52,7 +52,7 @@ class ShaperComputation:
         if len(self.measurements) > 1:
             ConsoleOutput.print('Warning: incorrect number of measurements detected. Only the first one will be used!')
 
-        datas = [np.array(m['samples']) for m in self.measurements if m['samples'] is not None]
+        datas = [np.asarray(m['samples']) for m in self.measurements if m['samples'] is not None]
 
         # Compute shapers, PSD outputs and spectrogram
         (
@@ -104,13 +104,11 @@ class ShaperComputation:
         perf_shaper_accel = 0
         max_smoothing_computed = 0
         for shaper in k_shapers:
-            if hasattr(shaper, 'freq_bins') and shaper.freq_bins is not None:
-                # New Klipper (Oct 2025+): shaper has its own freq_bins, resample to filtered freqs
-                vals_resampled = np.interp(calibration_data.freqs, shaper.freq_bins, shaper.vals)
-            else:
-                # Older Klipper: vals is already filtered in fit_shaper to match freq_bins <= max_freq
-                # It should directly match calibration_data.freqs which was filtered the same way
-                vals_resampled = shaper.vals
+            # Without its own freq_bins, a shaper is evaluated on the first bins of the PSD, up to a limit set by the host
+            shaper_bins = getattr(shaper, 'freq_bins', None)
+            if shaper_bins is None:
+                shaper_bins = freqs[: len(shaper.vals)]
+            vals_resampled = np.interp(calibration_data.freqs, shaper_bins, shaper.vals)
 
             shaper_info = {
                 'type': shaper.name.upper(),
