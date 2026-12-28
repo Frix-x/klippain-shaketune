@@ -19,7 +19,8 @@ from ..computation_results import BeltsResult, SignalData
 
 PEAKS_DETECTION_THRESHOLD = 0.1  # Threshold to detect peaks in the PSD signal (10% of max)
 DC_MAX_PEAKS = 2  # Maximum ideal number of peaks
-DC_MAX_UNPAIRED_PEAKS_ALLOWED = 0  # No unpaired peaks are tolerated
+PEAK_PENALTY = 30  # Mechanical health lost for an unexpected peak as high as the main one
+SAME_STRENGTH_RATIO = 1.1  # Amplitude ratio under which the difference between the belts is not significant
 
 
 class PeakPairingResult(NamedTuple):
@@ -61,10 +62,8 @@ class BeltsComputation:
 
         # Get belt names for labels
         belt_info = {'A': ' (axis 1,-1)', 'B': ' (axis 1, 1)'}
-        signal1_belt = self.measurements[0]['name'].split('_')[1]
-        signal2_belt = self.measurements[1]['name'].split('_')[1]
-        signal1_belt += belt_info.get(signal1_belt, '')
-        signal2_belt += belt_info.get(signal2_belt, '')
+        belts = [measurement['name'].split('_')[1] for measurement in self.measurements]
+        signal1_belt, signal2_belt = [belt + belt_info.get(belt, '') for belt in belts]
 
         # Compute calibration data
         common_freqs = np.linspace(0, self.max_freq, 500)
@@ -92,16 +91,18 @@ class BeltsComputation:
         )
 
         # Compute similarity factor and MHI if needed (for symmetric kinematics)
-        similarity_factor = None
+        similarity_text = None
         mhi = None
         if self.kinematics in {'limited_corexy', 'corexy', 'limited_corexz', 'corexz'}:
             correlation = np.corrcoef(signal1.psd, signal2.psd)[0, 1]
             similarity_factor = np.nan_to_num(correlation) * 100
             similarity_factor = np.clip(similarity_factor, 0, 100)
-            ConsoleOutput.print(f'Belts estimated similarity: {similarity_factor:.1f}%')
+            strength = self._describe_strength(belts, [signal1.psd.sum(), signal2.psd.sum()])
+            similarity_text = f'Curves similarity: {similarity_factor:.1f}% (shape and frequency), {strength}'
+            ConsoleOutput.print(similarity_text)
 
-            mhi = self._compute_mhi(similarity_factor, signal1, signal2)
-            ConsoleOutput.print(f'Mechanical health: {mhi}')
+            mhi = self._compute_mhi(self._compute_concordance(signal1.psd, signal2.psd) * 100, signal1, signal2)
+            ConsoleOutput.print(mhi)
 
         # Create metadata
         metadata = GraphMetadata(
@@ -124,7 +125,7 @@ class BeltsComputation:
             test_params=self.test_params,
             max_freq=self.max_freq,
             max_scale=self.max_scale,
-            similarity_factor=similarity_factor,
+            similarity_text=similarity_text,
             mhi=mhi,
         )
 
@@ -202,43 +203,38 @@ class BeltsComputation:
             paired_peaks=paired_peaks, unpaired_peaks1=unpaired_peaks1, unpaired_peaks2=unpaired_peaks2
         )
 
-    def _compute_mhi(self, similarity_factor: float, signal1: SignalData, signal2: SignalData) -> str:
+    def _compute_concordance(self, psd1: np.ndarray, psd2: np.ndarray) -> float:
+        """Compute Lin's concordance: unlike a correlation, it also decreases when one of the signals is stronger"""
+        covariance = np.mean((psd1 - psd1.mean()) * (psd2 - psd2.mean()))
+        return max(0.0, 2 * covariance / (psd1.var() + psd2.var() + (psd1.mean() - psd2.mean()) ** 2))
+
+    def _describe_strength(self, belts: List[str], energies: List[float]) -> str:
+        """Compare the vibration amplitude of the belts, which is the square root of their energy"""
+        ratio = np.sqrt(max(energies) / min(energies))
+        if ratio < SAME_STRENGTH_RATIO:
+            return 'with the same strength'
+        return f'but belt {belts[int(np.argmax(energies))]} is {ratio:.2f}x stronger'
+
+    def _compute_mhi(self, concordance: float, signal1: SignalData, signal2: SignalData) -> str:
         """Compute Mechanical Health Indicator"""
-        num_unpaired_peaks = len(signal1.unpaired_peaks) + len(signal2.unpaired_peaks)
-        num_paired_peaks = len(signal1.paired_peaks)
+        # The highest pairs of peaks are expected, all the other peaks lower the score according to their height
+        paired_heights = sorted((max(peak1[2], peak2[2]) for peak1, peak2 in signal1.paired_peaks), reverse=True)
+        unexpected_heights = paired_heights[DC_MAX_PEAKS:]
+        for signal in (signal1, signal2):
+            unexpected_heights.extend(signal.psd[peak] for peak in signal.unpaired_peaks)
+        highest_peak = max(signal1.psd.max(), signal2.psd.max())
+        peaks_penalty = sum(PEAK_PENALTY * height / highest_peak for height in unexpected_heights)
 
-        # Combine unpaired peaks from both signals
-        combined_unpaired_peaks = [(peak, signal1) for peak in signal1.unpaired_peaks] + [
-            (peak, signal2) for peak in signal2.unpaired_peaks
-        ]
-        psd_highest_max = max(signal1.psd.max(), signal2.psd.max())
-
-        # Start with the similarity factor directly scaled to a percentage
-        mhi = similarity_factor
-
-        # Bonus for ideal number of total peaks (1 or 2)
-        if num_paired_peaks >= DC_MAX_PEAKS:
-            mhi *= DC_MAX_PEAKS / num_paired_peaks  # Reduce MHI if more than ideal number of peaks
-
-        # Penalty from unpaired peaks weighted by their amplitude
-        unpaired_peak_penalty = 0
-        if num_unpaired_peaks > DC_MAX_UNPAIRED_PEAKS_ALLOWED:
-            for peak, signal in combined_unpaired_peaks:
-                unpaired_peak_penalty += (signal.psd[peak] / psd_highest_max) * 30
-            mhi -= unpaired_peak_penalty
-
-        # Ensure the result lies between 0 and 100
-        mhi = np.clip(mhi, 0, 100)
-
-        return self._mhi_lut(mhi)
+        mhi = np.clip(concordance - peaks_penalty, 0, 100)
+        return f'Mechanical health: {mhi:.0f}% -- {self._mhi_lut(mhi)}'
 
     def _mhi_lut(self, mhi: float) -> str:
         """Convert MHI value to textual description"""
         ranges = [
-            (70, 'Excellent mechanical health'),
-            (55, 'Good mechanical health'),
-            (45, 'Acceptable mechanical health'),
-            (30, 'Potential signs of a mechanical issue'),
-            (15, 'Likely a mechanical issue'),
+            (90, 'Excellent'),
+            (80, 'Good'),
+            (65, 'Acceptable'),
+            (45, 'Potential signs of a mechanical issue'),
+            (25, 'Likely a mechanical issue'),
         ]
         return next((message for lower, message in ranges if mhi > lower), 'Mechanical issue detected')

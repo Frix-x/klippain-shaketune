@@ -93,14 +93,8 @@ class BeltsPlotter(PlotterStrategy):
         if data['kinematics'] in {'limited_corexy', 'corexy', 'limited_corexz', 'corexz'}:
             title_lines.extend(
                 [
-                    {
-                        'x': 0.480,
-                        'y': 0.953,
-                        'va': 'top',
-                        'fontsize': 13,
-                        'text': f'| Estimated similarity: {data["similarity_factor"]:.1f}%',
-                    },
-                    {'x': 0.480, 'y': 0.920, 'va': 'top', 'fontsize': 13, 'text': f'| {data["mhi"]} (experimental)'},
+                    {'x': 0.481, 'y': 0.953, 'va': 'top', 'fontsize': 10, 'text': f'| {data["similarity_text"]}'},
+                    {'x': 0.480, 'y': 0.920, 'va': 'top', 'fontsize': 13, 'text': f'| {data["mhi"]}'},
                 ]
             )
 

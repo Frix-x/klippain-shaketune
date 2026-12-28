@@ -79,14 +79,14 @@ class BeltsResult(ComputationResult):
     test_params: Any  # testParams type
     max_freq: float
     max_scale: Optional[int]
-    similarity_factor: Optional[float] = None
+    similarity_text: Optional[str] = None
     mhi: Optional[str] = None
 
     def get_plot_data(self) -> Dict[str, Any]:
         return {
             'signal1': self.signal1,
             'signal2': self.signal2,
-            'similarity_factor': self.similarity_factor,
+            'similarity_text': self.similarity_text,
             'mhi': self.mhi,
             'signal1_belt': self.signal1_belt,
             'signal2_belt': self.signal2_belt,
