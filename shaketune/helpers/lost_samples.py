@@ -14,6 +14,8 @@ import numpy as np
 from .console_output import ConsoleOutput
 from .stdata import Measurement
 
+MAX_CONSTANT_TIME = 1.0  # seconds
+
 
 # Fill the holes left by the lost samples with a linear interpolation. Return the samples and how many were added
 def fill_lost_samples(samples: np.ndarray) -> Tuple[np.ndarray, int]:
@@ -34,12 +36,24 @@ def fill_lost_samples(samples: np.ndarray) -> Tuple[np.ndarray, int]:
     return np.insert(samples, positions, new_samples, axis=0), len(new_times)
 
 
+# A working accelerometer always has some noise, so its values never stay exactly the same for long
+def is_stuck(samples: np.ndarray) -> bool:
+    changes = np.flatnonzero(np.any(np.diff(samples[:, 1:], axis=0) != 0.0, axis=1))
+    limits = np.concatenate([[0], changes + 1, [len(samples) - 1]])
+    return bool(np.max(np.diff(samples[limits, 0]), initial=0.0) > MAX_CONSTANT_TIME)
+
+
 # Repair all the measurements, and warn when their quality is affected
 def repair_measurements(measurements: List[Measurement]) -> List[Measurement]:
     repaired_measurements = []
     lost_count = total_count = 0
     for measurement in measurements:
-        samples, count = fill_lost_samples(np.asarray(measurement['samples']))
+        samples = np.asarray(measurement['samples'])
+        if len(samples) > 0 and is_stuck(samples):
+            raise ValueError(
+                f'The accelerometer stopped measuring during {measurement["name"]}! Please check its connection'
+            )
+        samples, count = fill_lost_samples(samples)
         repaired_measurements.append({**measurement, 'samples': samples})
         lost_count += count
         total_count += len(samples)

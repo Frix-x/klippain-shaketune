@@ -32,7 +32,7 @@ shaketune/
     recorder.py           streams accelerometer samples from the host to the worker
     worker_protocol.py    messages sent by the host to the worker
     stdata.py             .stdata and CSV files
-    lost_samples.py       repairs the measurements with missing samples
+    lost_samples.py       repairs the measurements with missing samples, rejects the ones of a stuck accelerometer
     printer_state.py      describes the printer, changes its motion settings during a test and restores them
     resonance_test.py     vibration sequences and their execution
     compat.py             differences between host versions

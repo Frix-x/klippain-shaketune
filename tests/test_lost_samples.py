@@ -62,6 +62,20 @@ def test_mostly_lost_samples_are_an_error():
         fill_lost_samples(samples)
 
 
+@pytest.mark.parametrize('stuck_from', [0, 10 * SAMPLE_RATE], ids=['always', 'halfway'])
+def test_stuck_accelerometer_is_an_error(stuck_from):
+    samples = sine(70.0)
+    samples[stuck_from:, 1:] = samples[stuck_from, 1:]
+    with pytest.raises(ValueError, match='stopped measuring during belt_A'):
+        repair_measurements([{'name': 'belt_A', 'samples': samples}])
+
+
+def test_short_constant_part_is_accepted():
+    samples = sine(70.0)
+    samples[: SAMPLE_RATE // 2, 1:] = 0.0
+    repair_measurements([{'name': 'belt_A', 'samples': samples}])
+
+
 def test_user_is_warned_once_for_all_the_measurements(messages):
     measurements = [{'name': f'vib_{index}', 'samples': lose_blocks(sine(70.0), 0.05)} for index in range(3)]
     measurements[1]['sensor'] = {'overflows': 4}
