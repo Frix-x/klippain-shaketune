@@ -109,7 +109,8 @@ def detect_peaks(data, indices, detection_threshold, relative_height_threshold=N
     return num_peaks, refined_peaks, indices[refined_peaks]
 
 
-# The goal is to find zone outside of peaks (flat low energy zones) in a signal
+# The goal is to find zone outside of peaks (flat low energy zones) in a signal. Return the first and last index of each
+# zone with its mean energy
 def identify_low_energy_zones(power_total, detection_threshold=0.1):
     valleys = []
 
@@ -129,7 +130,7 @@ def identify_low_energy_zones(power_total, detection_threshold=0.1):
             start_idx = i
         elif in_valley and value >= threshold_value:
             in_valley = False
-            valleys.append((start_idx, i))
+            valleys.append((start_idx, i - 1))
 
     # If the last point is still in a valley, close the valley
     if in_valley:
@@ -140,8 +141,8 @@ def identify_low_energy_zones(power_total, detection_threshold=0.1):
     # Calculate mean energy for each valley as a percentage of the maximum of the signal
     valley_means_percentage = []
     for start, end in valleys:
-        if not np.isnan(np.mean(power_total[start:end])):
-            valley_means_percentage.append((start, end, (np.mean(power_total[start:end]) / max_signal) * 100))
+        if not np.isnan(np.mean(power_total[start : end + 1])):
+            valley_means_percentage.append((start, end, (np.mean(power_total[start : end + 1]) / max_signal) * 100))
 
     # Sort valleys based on mean percentage values
     sorted_valleys = sorted(valley_means_percentage, key=lambda x: x[2])

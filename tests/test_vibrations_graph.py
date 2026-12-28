@@ -35,7 +35,11 @@ def test_motor_profiles_are_weighted_by_the_energy_at_their_angle(computation):
 def test_good_speeds_are_sorted_from_best_to_worse(computation):
     ranges = [(10, 20, 30.0), (40, 60, 10.0), (80, 90, 20.0)]
     result = computation._filter_and_split_ranges(SPEEDS, ranges, {50.0: 50}, 3)
-    assert result == [(40, 47, 10.0), (54, 60, 10.0), (80, 90, 20.0), (10, 20, 30.0)]
+    assert result == [(40, 46, 10.0), (54, 60, 10.0), (80, 90, 20.0), (10, 20, 30.0)]
+
+
+def test_single_good_speed_beside_a_peak_is_kept(computation):
+    assert computation._filter_and_split_ranges(SPEEDS, [(46, 54, 10.0)], {50.0: 50}, 3) == [(46, 46, 10.0), (54, 54, 10.0)]
 
 
 def test_no_good_speed_is_left_when_a_peak_covers_the_only_range(computation):
@@ -109,3 +113,27 @@ def test_missing_samples_at_constant_speed_are_an_error(computation):
     samples = np.column_stack([np.linspace(0.0, 1.0, 100)] * 4)
     with pytest.raises(ValueError, match='at constant speed'):
         computation._compute_steady_psd(samples, [[5.0, 6.0]])
+
+
+def compute_energies(computation, energies):
+    speeds = sorted({speed for curve in energies.values() for speed in curve})
+    return computation._compute_dir_speed_spectrogram(speeds, energies, 'corexy', [45, 135])[2]
+
+
+def test_energies_are_never_negative(computation):
+    curve = {20.0: 1.0, 30.0: 4.0, 40.0: 9.0}
+    assert compute_energies(computation, {45: curve, 135: curve}).min() >= 0.0
+
+
+def test_speed_missing_on_one_motor_is_interpolated(computation):
+    curve = {20.0: 10.0, 30.0: 20.0, 40.0: 30.0}
+    without = {speed: energy for speed, energy in curve.items() if speed != 30.0}
+    complete = compute_energies(computation, {45: curve, 135: curve})
+    assert compute_energies(computation, {45: without, 135: curve}) == pytest.approx(complete)
+
+
+def test_motor_profiles_are_flat_up_to_both_ends(computation):
+    psds = {45: {100.0: np.ones_like(FREQS)}, 135: {100.0: np.ones_like(FREQS)}}
+    angles = np.linspace(0, 360, 720)
+    profiles, _ = computation._compute_motor_profiles(FREQS, psds, angles, np.ones_like(angles), [45, 135])
+    assert profiles[45] == pytest.approx(np.ones_like(FREQS))

@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from shaketune.helpers.common_func import compute_mechanical_parameters, detect_peaks
+from shaketune.helpers.common_func import compute_mechanical_parameters, detect_peaks, identify_low_energy_zones
 from shaketune.helpers.spectrogram import compute_spectrogram
 
 SAMPLE_RATE = 3200
@@ -48,3 +48,14 @@ def test_detect_peaks_near_the_ends_of_the_curve(index):
     psd = np.exp(-(((np.arange(401) - index) / 3) ** 2))
     _, peaks, _ = detect_peaks(psd, freqs, 0.05, window_size=5, vicinity=15)
     assert list(peaks) == [index]
+
+
+@pytest.mark.parametrize(
+    ('power', 'zones'),
+    [([9, 1, 1, 1, 9], [(1, 3)]), ([9, 9, 1, 1, 1], [(2, 4)]), ([9, 9, 9, 9, 1], [(4, 4)])],
+    ids=['middle', 'end', 'last point'],
+)
+def test_low_energy_zones_contain_their_first_and_last_points(power, zones):
+    result = identify_low_energy_zones(np.array(power, dtype=float), 0.7)
+    assert [(start, end) for start, end, _ in result] == zones
+    assert result[0][2] == pytest.approx(100 / 9)
