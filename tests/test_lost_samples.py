@@ -55,6 +55,13 @@ def test_lost_samples_do_not_change_the_frequency(share):
     assert np.isin(damaged[:, 0], repaired[:, 0]).all()
 
 
+def test_mostly_lost_samples_are_an_error():
+    samples = sine(70.0, duration=1.0)
+    samples[-1, 0] += 3600.0
+    with pytest.raises(ValueError, match='More than half'):
+        fill_lost_samples(samples)
+
+
 def test_user_is_warned_once_for_all_the_measurements(messages):
     measurements = [{'name': f'vib_{index}', 'samples': lose_blocks(sine(70.0), 0.05)} for index in range(3)]
     measurements[1]['sensor'] = {'overflows': 4}

@@ -25,6 +25,8 @@ def fill_lost_samples(samples: np.ndarray) -> Tuple[np.ndarray, int]:
     holes = np.flatnonzero(lost_counts)
     if len(holes) == 0:
         return samples, 0
+    if lost_counts.sum() > len(samples):
+        raise ValueError('More than half of the accelerometer samples were lost! Please check its connection')
 
     new_times = np.concatenate([np.linspace(times[i], times[i + 1], lost_counts[i] + 2)[1:-1] for i in holes])
     new_samples = np.column_stack([new_times] + [np.interp(new_times, times, axis) for axis in samples[:, 1:].T])
@@ -51,7 +53,7 @@ def repair_measurements(measurements: List[Measurement]) -> List[Measurement]:
     overflows = sum(measurement.get('sensor', {}).get('overflows', 0) for measurement in measurements)
     if overflows > 0:
         ConsoleOutput.print(
-            f'Warning: the accelerometer was not read fast enough {overflows} times, so some samples may be missing and '
-            'the frequencies may be slightly wrong. Decrease the rate of the accelerometer if this happens again'
+            f'Warning: the accelerometer was not read fast enough {overflows} times, so some samples may be missing '
+            'and the frequencies may be slightly wrong. Decrease the rate of the accelerometer if this happens again'
         )
     return repaired_measurements

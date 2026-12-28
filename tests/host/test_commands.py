@@ -1,5 +1,7 @@
 """Run the Shake&Tune commands inside the real host code, from the G-code command to the resulting graph"""
 
+import re
+
 import numpy as np
 import pytest
 from conftest import RESONANCE_X, RESONANCE_Y
@@ -195,13 +197,14 @@ def test_printer_state_is_restored(run_gcode, command):
     'command',
     [
         'AXES_SHAPER_CALIBRATION AXIS=X FREQ_START=1 FREQ_END=5 ACCEL_PER_HZ=5000',
+        'COMPARE_BELTS_RESPONSES FREQ_START=60 FREQ_END=50',
         'CREATE_VIBRATIONS_PROFILE MIN_SPEED=20 MAX_SPEED=150 SPEED_INCREMENT=20 SIZE=400',
     ],
 )
 def test_printer_state_is_restored_after_an_error(run_gcode, command):
     run = run_gcode('G28', 'REPORT_STATE', f'EXPECT_ERROR COMMAND={command}', 'REPORT_STATE')
     assert run.returncode == 0, run.log[-3000:]
-    assert 'EXPECTED ERROR: Move out of range' in run.log
+    assert re.search('EXPECTED ERROR: (Move out of range|FREQ_END must be higher)', run.log)
     before, after = run.reported_states()
     assert after == before
     assert run.results('') == [folder for folder in run.results('') if folder.is_dir()]

@@ -188,6 +188,8 @@ class ResonanceTestManager:
         final_max_f = max_freq if max_freq is not None else base_max_freq
         final_aph = accel_per_hz if accel_per_hz is not None else base_aph
         final_hps = hz_per_sec if hz_per_sec is not None else base_hps
+        if final_max_f < final_min_f:
+            raise self.toolhead.printer.command_error('FREQ_END must be higher than FREQ_START!')
         s_period = base_s_period
         s_accel = base_s_accel
 
