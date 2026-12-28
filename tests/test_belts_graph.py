@@ -90,3 +90,10 @@ def test_unexpected_peaks_lower_the_health_according_to_their_height(third_pair,
     belts = [SignalData(freqs, psd, np.array([1, 2, 3, 4]), pairs, [4]), SignalData(freqs, psd, np.array([]), pairs, [])]
 
     assert create_computation()._compute_mhi(100.0, *belts) == f'Mechanical health: {health}'
+
+
+@pytest.mark.parametrize(('distance', 'is_paired'), [(9.9, True), (10.0, True), (10.1, False), (10.9, False)])
+def test_peaks_are_paired_up_to_10_hz(distance, is_paired):
+    freqs = np.array([50.0, 50.0 + distance])
+    result = create_computation()._pair_peaks(np.array([0]), freqs, freqs, np.array([1]), freqs, freqs)
+    assert len(result.paired_peaks) == int(is_paired)

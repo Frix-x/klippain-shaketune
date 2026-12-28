@@ -21,7 +21,6 @@ from ..computation_results import ShaperResult
 PEAKS_DETECTION_THRESHOLD = 0.05
 PEAKS_EFFECT_THRESHOLD = 0.12
 MAX_VIBRATIONS = 5.0
-MIN_SMOOTHING = 0.001
 
 
 class ShaperComputation:
@@ -58,7 +57,6 @@ class ShaperComputation:
         (
             k_shaper_choice,
             k_shapers,
-            shapers_tradeoff_data,
             calibration_data,
             fr,
             zeta,
@@ -200,7 +198,8 @@ class ShaperComputation:
         calib_data.normalize_to_frequencies()
 
         # We compute the damping ratio using the Klipper's default value if it fails
-        fr, zeta, _, _ = compute_mechanical_parameters(calib_data.psd_sum, calib_data.freq_bins)
+        in_range = calib_data.freq_bins <= max_freq
+        fr, zeta, _, _ = compute_mechanical_parameters(calib_data.psd_sum[in_range], calib_data.freq_bins[in_range])
         zeta = zeta if zeta is not None else 0.1
 
         # First we find the best shapers using the Klipper's standard algorithms. This will give us Klipper's
@@ -236,28 +235,9 @@ class ShaperComputation:
             compat = True
             k_shaper_choice, k_shapers = find_best_shaper_compat(shaper_calibrate, calib_data, max_smoothing, None)
 
-        # Then in a second time, we run again the same computation but with a super low smoothing value to
-        # get the maximum accelerations values for each algorithms.
-        if compat:
-            _, k_shapers_max = find_best_shaper_compat(shaper_calibrate, calib_data, MIN_SMOOTHING, None)
-        else:
-            _, k_shapers_max = find_best_shaper_compat(
-                shaper_calibrate,
-                calib_data,
-                shapers=None,
-                damping_ratio=zeta,
-                scv=scv,
-                shaper_freqs=None,
-                max_smoothing=MIN_SMOOTHING,
-                test_damping_ratios=None,
-                max_freq=max_freq,
-                logger=None,
-            )
-
         return (
             k_shaper_choice.name,
             k_shapers,
-            None,  # shapers_tradeoff_data - not implemented in this version
             calib_data,
             fr,
             zeta,

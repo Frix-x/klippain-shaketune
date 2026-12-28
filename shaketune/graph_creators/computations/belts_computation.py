@@ -181,13 +181,13 @@ class BeltsComputation:
         unpaired_peaks2 = list(peaks2)
 
         while unpaired_peaks1 and unpaired_peaks2:
-            min_distance = threshold + 1
+            min_distance = np.inf
             pair = None
 
             for p1 in unpaired_peaks1:
                 for p2 in unpaired_peaks2:
                     distance = abs(freqs1[p1] - freqs2[p2])
-                    if distance < min_distance:
+                    if distance <= threshold and distance < min_distance:
                         min_distance = distance
                         pair = (p1, p2)
 

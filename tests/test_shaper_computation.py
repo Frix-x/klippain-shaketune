@@ -16,7 +16,7 @@ def test_shapers_without_freq_bins_are_aligned_with_the_graph(monkeypatch, max_f
     shaper = SimpleNamespace(
         name='mzv', freq=50.0, vals=FREQ_BINS[FREQ_BINS <= host_limit], vibrs=0.01, smoothing=0.1, max_accel=5000.0
     )
-    calibration = ('mzv', [shaper], None, calibration_data, 50.0, 0.1, False)
+    calibration = ('mzv', [shaper], calibration_data, 50.0, 0.1, False)
     monkeypatch.setattr(ShaperComputation, '_calibrate_shaper', lambda *args: calibration)
 
     time = np.arange(3200) / 3200
