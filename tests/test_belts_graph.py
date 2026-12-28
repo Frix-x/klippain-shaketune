@@ -1,8 +1,11 @@
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 from matplotlib import pyplot as plt
 
 from shaketune.graph_creators.computation_results import SignalData
+from shaketune.graph_creators.computations import belts_computation
 from shaketune.graph_creators.computations.belts_computation import BeltsComputation
 from shaketune.graph_creators.plotters.belts_plotter import BeltsPlotter
 
@@ -44,17 +47,23 @@ def test_belts_without_any_similarity_get_the_worst_health():
 
 
 @pytest.mark.parametrize(
-    ('amplitude', 'level'),
-    [(1.05, 'Excellent'), (1.2, 'Excellent'), (1.3, 'Good'), (1.5, 'Acceptable'), (2.0, 'Likely a mechanical issue')],
+    ('amplitude', 'health'),
+    [
+        (1.05, '99% -- Excellent'),
+        (1.2, '93% -- Excellent'),
+        (1.3, '86% -- Good'),
+        (1.5, '71% -- Acceptable'),
+        (2.0, '43% -- Likely a mechanical issue'),
+    ],
 )
-def test_health_decreases_when_a_belt_is_stronger(amplitude, level):
+def test_health_decreases_when_a_belt_is_stronger(amplitude, health):
     freqs = np.linspace(0, 200, 500)
     psd = 1 / ((1 - (freqs / 100) ** 2) ** 2 + (0.1 * freqs / 100) ** 2)
     belts = [SignalData(freqs, psd * ratio, np.array([250]), [], []) for ratio in (1.0, amplitude**2)]
     computation = create_computation()
     concordance = computation._compute_concordance(belts[0].psd, belts[1].psd) * 100
 
-    assert computation._compute_mhi(concordance, *belts).endswith(f'-- {level}')
+    assert computation._compute_mhi(concordance, *belts) == f'Mechanical health: {health}'
 
 
 @pytest.mark.parametrize(
@@ -73,11 +82,27 @@ def test_concordance_decreases_when_a_belt_is_stronger():
     assert create_computation()._compute_concordance(psd, -psd) == 0.0
 
 
-def test_unexpected_peaks_lower_the_health_according_to_their_height():
+# The third pair and the unpaired peak each remove 30% of their height
+@pytest.mark.parametrize(
+    ('third_pair', 'unpaired', 'health'), [(10.0, 50.0, '82% -- Good'), (40.0, 60.0, '70% -- Acceptable')]
+)
+def test_unexpected_peaks_lower_the_health_according_to_their_height(third_pair, unpaired, health):
     freqs = np.arange(6) * 10.0
-    psd = np.array([0.0, 100.0, 80.0, 10.0, 50.0, 0.0])
+    psd = np.array([0.0, 100.0, 80.0, third_pair, unpaired, 0.0])
     pairs = [((index, freqs[index], psd[index]),) * 2 for index in (3, 1, 2)]
     belts = [SignalData(freqs, psd, np.array([1, 2, 3, 4]), pairs, [4]), SignalData(freqs, psd, np.array([]), pairs, [])]
 
-    # 3% for the third pair, and 15% for the unpaired peak
-    assert create_computation()._compute_mhi(100.0, *belts) == 'Mechanical health: 82% -- Good'
+    assert create_computation()._compute_mhi(100.0, *belts) == f'Mechanical health: {health}'
+
+
+def test_belt_without_any_vibration_is_an_error(monkeypatch):
+    freqs = np.linspace(0, 40, 50)
+    monkeypatch.setattr(belts_computation, 'get_shaper_calibrate_module', lambda: (None, None))
+    monkeypatch.setattr(
+        belts_computation,
+        'process_accelerometer_data_compat',
+        lambda _, data: SimpleNamespace(freq_bins=freqs, get_psd=lambda axis: data[0, 0] * np.ones(50)),
+    )
+    measurements = [{'name': f'belt_{belt}_1', 'samples': [[energy]]} for belt, energy in (('A', 1.0), ('B', 0.0))]
+    with pytest.raises(ValueError, match='did not measure any vibration on belt B'):
+        BeltsComputation(measurements, 'corexy', 40.0, None, None, 'test').compute()

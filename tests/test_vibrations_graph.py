@@ -91,14 +91,18 @@ def test_only_the_constant_speed_phases_are_analyzed(computation, period_length)
     sample_rate = 3200
     times = 100.0 + np.arange(0, 2 * period_length + 1.5, 1 / sample_rate)
     periods = [[100.5, 100.5 + period_length], [101.0 + period_length, 101.0 + 2 * period_length]]
-    steady = np.any([(times >= start) & (times < end) for start, end in periods], axis=0)
-    vibration = 300.0 * np.sin(2 * np.pi * 80.0 * times)
-    samples = np.column_stack([times, np.where(steady, vibration, 50000.0), vibration * 0, times * 0 + 9800.0])
+    signal = np.full_like(times, 50000.0)
+    for (start, end), freq, amplitude in zip(periods, (80.0, 300.0), (300.0, 200.0)):
+        steady = (times >= start) & (times < end)
+        signal[steady] = amplitude * np.sin(2 * np.pi * freq * times[steady])
+    samples = np.column_stack([times, signal, times * 0, times * 0 + 9800.0])
 
     freqs, psd = computation._compute_steady_psd(samples, periods)
 
-    assert freqs[np.argmax(psd)] == pytest.approx(80.0, abs=1.0)
-    assert np.sum(psd) * freqs[1] == pytest.approx(300.0**2 / 2, rel=0.02)
+    # Each phase is half of the average, and the energy of a sine is half of its squared amplitude
+    energies = [np.sum(psd[np.abs(freqs - freq) < 50]) * freqs[1] for freq in (80.0, 300.0)]
+    assert energies == pytest.approx([300.0**2 / 4, 200.0**2 / 4], rel=0.02)
+    assert np.sum(psd) * freqs[1] == pytest.approx(sum(energies), rel=0.02)
 
 
 def test_missing_samples_at_constant_speed_are_an_error(computation):
