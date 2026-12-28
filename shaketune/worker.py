@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import BinaryIO
 
 from .helpers.console_output import ConsoleOutput
-from .helpers.worker_protocol import GRAPH, JOB, MEASUREMENT, SAMPLES, read_message
+from .helpers.worker_protocol import GRAPH, JOB, MEASUREMENT, PERIODS, SAMPLES, read_message
 from .shaketune_config import ShakeTuneConfig
 
 
@@ -47,6 +47,8 @@ def run(stream: BinaryIO) -> None:
                 writer.start_measurement(payload.decode())
             elif kind == SAMPLES:
                 writer.add_samples(array('d', payload))
+            elif kind == PERIODS:
+                writer.set_steady_periods(json.loads(payload))
             elif kind == GRAPH:
                 options = json.loads(payload)
                 writer.commit()

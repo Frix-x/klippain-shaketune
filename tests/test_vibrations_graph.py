@@ -84,3 +84,28 @@ def test_symmetry_of_unrelated_motors_is_a_number(computation):
     spectrogram = np.where(((angles > 0) & (angles < 90))[:, None], speeds, 1 - speeds)
     symmetry = computation._compute_symmetry_analysis(angles, spectrogram, [45, 135])
     assert 0 <= symmetry <= 100
+
+
+@pytest.mark.parametrize('period_length', [0.2, 2.0], ids=['shorter than a window', 'several windows'])
+def test_only_the_constant_speed_phases_are_analyzed(computation, period_length):
+    sample_rate = 3200
+    times = 100.0 + np.arange(0, 2 * period_length + 1.5, 1 / sample_rate)
+    periods = [[100.5, 100.5 + period_length], [101.0 + period_length, 101.0 + 2 * period_length]]
+    signal = np.full_like(times, 50000.0)
+    for (start, end), freq, amplitude in zip(periods, (80.0, 300.0), (300.0, 200.0)):
+        steady = (times >= start) & (times < end)
+        signal[steady] = amplitude * np.sin(2 * np.pi * freq * times[steady])
+    samples = np.column_stack([times, signal, times * 0, times * 0 + 9800.0])
+
+    freqs, psd = computation._compute_steady_psd(samples, periods)
+
+    # Each phase is half of the average, and the energy of a sine is half of its squared amplitude
+    energies = [np.sum(psd[np.abs(freqs - freq) < 50]) * freqs[1] for freq in (80.0, 300.0)]
+    assert energies == pytest.approx([300.0**2 / 4, 200.0**2 / 4], rel=0.02)
+    assert np.sum(psd) * freqs[1] == pytest.approx(sum(energies), rel=0.02)
+
+
+def test_missing_samples_at_constant_speed_are_an_error(computation):
+    samples = np.column_stack([np.linspace(0.0, 1.0, 100)] * 4)
+    with pytest.raises(ValueError, match='at constant speed'):
+        computation._compute_steady_psd(samples, [[5.0, 6.0]])

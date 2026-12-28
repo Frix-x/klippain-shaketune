@@ -49,10 +49,20 @@ The good zone, wider at the bottom (low-amplitude regions where the deviation do
 
 Paired peaks at the same frequency will be on the same point (labeled α1/α2, β1/β2, ...) and the distance from the center line will show the difference in energy. For paired peaks that also have a frequency delta between them, they are displayed as two points (labeled α1 and α2, ...) and the additional distance between them along the plotted line represents their frequency delta.
 
-### Estimated similarity and mechanical issues indicator
+### Curves similarity and mechanical health
 
-  1. **The estimated similarity** measure provides a quantitative view of how closely the frequency profiles of the two belts match across their entire range. A similarity value close to 100% means that the belts are well matched, indicating equal tension and uniform mechanical behavior.
-  2. **The mechanical health indicator** provides another assessment of the printer's operating condition based on the estimated similarity and influenced by the number of paired and unpaired peaks. A noisy signal generally lowers the value of this indicator, indicating potential problems. However, this measure can sometimes be misleading, so it's important not to rely on it alone and to consider it in conjunction with the other information displayed.
+  1. **The curves similarity** compares the shape of the two curves and the frequency of their peaks across their entire range. A value close to 100% means that both belts react in the same way, which usually indicates an equal tension. It doesn't look at the height of the curves.
+  2. **The strength** completes it by comparing the height of the curves: it tells if one belt vibrates more than the other for the same movements. This is why you can have a similarity of 99%, *but* a belt that is 1.5x stronger: both belts resonate at the same frequencies, only not as much. A difference under 10% is normal and shown as the same strength. If one belt is clearly stronger, look for friction or a tension problem in the path of the other one, and check that both motors have the same reference, current and driver settings.
+  3. **The mechanical health** is a score that combines everything measured on both belts. It starts from 100% and decreases when the curves have a different shape or a different strength, and when there are unpaired peaks or more than two pairs of peaks: the higher these extra peaks are, the more they count. A noisy signal also lowers it. This is the value to look at first, but it can sometimes be misleading, so don't rely on it alone and look at the graphs too.
+
+| Score | Mechanical health | For example, on two belts with the same frequency |
+|---:|---|---|
+| above 90% | Excellent | one belt up to about 1.2x stronger |
+| 80 to 90% | Good | about 1.3x stronger |
+| 65 to 80% | Acceptable | about 1.5x stronger |
+| 45 to 65% | Potential signs of a mechanical issue | about 1.7x stronger |
+| 25 to 45% | Likely a mechanical issue | about 2x stronger |
+| under 25% | Mechanical issue detected | about 3x stronger |
 
   > **Note**:
   >

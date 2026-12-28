@@ -66,7 +66,7 @@ Host process                                    Worker process (one per graph)
 
 The worker is a new Python process, not a fork, so it shares neither memory nor open files with the host. It imports NumPy and Matplotlib only after the recording, and runs at the lowest priority. When its input closes before the end of the recording, the host is gone: it deletes its temporary file and exits.
 
-A `.stdata` file is a Zstandard-compressed text file with one JSON object per line: `{"name": ..., "samples": [[time, x, y, z], ...]}`. Measurement names carry information that computations parse, such as the axis, belt, angle or speed.
+A `.stdata` file is a Zstandard-compressed text file with one JSON object per line: `{"name": ..., "samples": [[time, x, y, z], ...]}`. Measurement names carry information that computations parse, such as the axis, belt, angle or speed. An optional `"steady_periods"` field lists the start and end times of the constant speed phases of a vibrations measurement.
 
 ## Rules that matter
 
