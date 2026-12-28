@@ -16,6 +16,7 @@ HEADER = struct.Struct('<cI')
 JOB = b'J'  # JSON: what to record and where to save it. Always the first message
 MEASUREMENT = b'M'  # UTF-8 name of the measurement that the next samples belong to
 SAMPLES = b'S'  # Native doubles, 4 per sample: time, accel_x, accel_y, accel_z
+PERIODS = b'P'  # JSON: [start, end] times of the constant speed phases of the current measurement
 GRAPH = b'G'  # JSON: options of the graph to create. Always the last message
 
 

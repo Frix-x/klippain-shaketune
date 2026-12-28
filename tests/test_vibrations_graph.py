@@ -84,3 +84,24 @@ def test_symmetry_of_unrelated_motors_is_a_number(computation):
     spectrogram = np.where(((angles > 0) & (angles < 90))[:, None], speeds, 1 - speeds)
     symmetry = computation._compute_symmetry_analysis(angles, spectrogram, [45, 135])
     assert 0 <= symmetry <= 100
+
+
+@pytest.mark.parametrize('period_length', [0.2, 2.0], ids=['shorter than a window', 'several windows'])
+def test_only_the_constant_speed_phases_are_analyzed(computation, period_length):
+    sample_rate = 3200
+    times = 100.0 + np.arange(0, 2 * period_length + 1.5, 1 / sample_rate)
+    periods = [[100.5, 100.5 + period_length], [101.0 + period_length, 101.0 + 2 * period_length]]
+    steady = np.any([(times >= start) & (times < end) for start, end in periods], axis=0)
+    vibration = 300.0 * np.sin(2 * np.pi * 80.0 * times)
+    samples = np.column_stack([times, np.where(steady, vibration, 50000.0), vibration * 0, times * 0 + 9800.0])
+
+    freqs, psd = computation._compute_steady_psd(samples, periods)
+
+    assert freqs[np.argmax(psd)] == pytest.approx(80.0, abs=1.0)
+    assert np.sum(psd) * freqs[1] == pytest.approx(300.0**2 / 2, rel=0.02)
+
+
+def test_missing_samples_at_constant_speed_are_an_error(computation):
+    samples = np.column_stack([np.linspace(0.0, 1.0, 100)] * 4)
+    with pytest.raises(ValueError, match='at constant speed'):
+        computation._compute_steady_psd(samples, [[5.0, 6.0]])

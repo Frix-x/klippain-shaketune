@@ -27,6 +27,7 @@ CURVE_SIMILARITY_SIGMOID_K = 0.5
 SPEEDS_VALLEY_DETECTION_THRESHOLD = 0.7  # Lower is more sensitive
 SPEEDS_AROUND_PEAK_DELETION = 3  # to delete +-3mm/s around a peak
 ANGLES_VALLEY_DETECTION_THRESHOLD = 1.1  # Lower is more sensitive
+PSD_WINDOW_TIME = 0.5  # seconds
 
 
 class VibrationsComputation:
@@ -63,16 +64,21 @@ class VibrationsComputation:
         target_freqs = None
 
         shaper_calibrate, _ = get_shaper_calibrate_module()
+        if not all('steady_periods' in measurement for measurement in self.measurements):
+            ConsoleOutput.print(
+                'This recording was made with an older version of Shake&Tune: the accelerations are part of the analysis, '
+                'which increases the energy at high speeds'
+            )
 
         for measurement in self.measurements:
-            data = np.asarray(measurement['samples'])
-            if data is None:
-                continue  # Measurement data is not in the expected format or is empty, skip it
-
             angle, speed = self._extract_angle_and_speed(measurement['name'])
-            freq_response = process_accelerometer_data_compat(shaper_calibrate, data)
-            first_freqs = freq_response.freq_bins
-            psd_sum = freq_response.psd_sum
+            data = np.asarray(measurement['samples'])
+            if 'steady_periods' in measurement:
+                first_freqs, psd_sum = self._compute_steady_psd(data, measurement['steady_periods'])
+            else:
+                freq_response = process_accelerometer_data_compat(shaper_calibrate, data)
+                first_freqs = freq_response.freq_bins
+                psd_sum = freq_response.psd_sum
 
             if not target_freqs_initialized:
                 target_freqs = first_freqs[first_freqs <= self.max_freq]
@@ -216,6 +222,30 @@ class VibrationsComputation:
             motor_zeta=motor_zeta,
             motor_res_idx=motor_res_idx,
         )
+
+    def _compute_steady_psd(self, data: np.ndarray, periods: List[List[float]]) -> Tuple[np.ndarray, np.ndarray]:
+        """Average the PSD of the constant speed phases. They are never joined, as this would create steps in the signal"""
+        times = data[:, 0]
+        sample_rate = (len(data) - 1) / (times[-1] - times[0])
+        fft_size = 1 << int(PSD_WINDOW_TIME * sample_rate - 1).bit_length()
+
+        psds = []
+        for start_time, end_time in periods:
+            samples = data[np.searchsorted(times, start_time) : np.searchsorted(times, end_time), 1:]
+            window_size = min(len(samples), fft_size)
+            if window_size < 2:
+                continue
+            window = np.kaiser(window_size, 6.0)[:, None]
+            for start in range(0, len(samples) - window_size + 1, max(1, window_size // 2)):
+                chunk = samples[start : start + window_size]
+                spectrum = np.fft.rfft((chunk - chunk.mean(axis=0)) * window, n=fft_size, axis=0)
+                psd = (np.abs(spectrum) ** 2).sum(axis=1) / (sample_rate * (window**2).sum())
+                psd[1:-1] *= 2  # One-sided spectrum
+                psds.append(psd)
+        if not psds:
+            raise ValueError('No accelerometer data was received while the toolhead was at constant speed!')
+
+        return np.fft.rfftfreq(fft_size, 1 / sample_rate), np.mean(psds, axis=0)
 
     def _compute_motor_profiles(
         self,

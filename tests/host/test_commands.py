@@ -127,6 +127,23 @@ def test_create_vibrations_profile(run_gcode, kinematics):
     assert_graphs(run, 1)
 
 
+def test_steady_periods_of_the_vibrations_profile(run_gcode):
+    run = run_gcode('G28', 'CREATE_VIBRATIONS_PROFILE MIN_SPEED=50 MAX_SPEED=200 SPEED_INCREMENT=50')
+    assert_graphs(run, 1)
+    for measurement in load_stdata(run.results('.stdata')[0]):
+        times, vibrations = measurement['samples'][:, 0], measurement['samples'][:, 1:3]
+        steady = np.any([(times >= start) & (times <= end) for start, end in measurement['steady_periods']], axis=0)
+        assert 0.3 < np.mean(steady) < 0.9
+        # The virtual machine only vibrates because of the accelerations
+        assert np.abs(vibrations[steady]).max() < 0.4 * np.abs(vibrations[~steady]).max()
+
+
+def test_vibrations_profile_with_too_short_movements(run_gcode):
+    run = run_gcode('G28', 'EXPECT_ERROR COMMAND=CREATE_VIBRATIONS_PROFILE MAX_SPEED=400')
+    assert run.returncode == 0, run.log[-3000:]
+    assert 'EXPECTED ERROR: The movements are too short' in run.log
+
+
 def test_motor_settings_are_read_from_the_drivers(run_gcode):
     command = 'CREATE_VIBRATIONS_PROFILE MIN_SPEED=20 MAX_SPEED=60 SPEED_INCREMENT=20'
     run = run_gcode('G28', command, extra_config=TMC_CONFIG)
