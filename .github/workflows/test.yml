@@ -27,20 +27,23 @@ jobs:
       - run: ruff check
 
   unit:
-    name: Unit (Python ${{ matrix.python }})
+    name: Unit (Python ${{ matrix.python }}, ${{ matrix.dependencies }} dependencies)
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        python: ['3.9', '3.11', '3.13']
+        include:
+          - { python: '3.9', dependencies: oldest, resolution: lowest-direct }
+          - { python: '3.11', dependencies: newest, resolution: highest }
+          - { python: '3.13', dependencies: newest, resolution: highest }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
-          cache: pip
-      - run: pip install -r requirements.txt pytest
+      - run: pip install uv
+      - run: uv pip install --system --resolution ${{ matrix.resolution }} -r requirements.txt 'pytest>=8'
       - run: pytest --ignore=tests/host
 
   host:

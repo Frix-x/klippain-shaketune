@@ -43,8 +43,8 @@ Follow these steps to install Shake&Tune on your printer:
      #    This setting defines the maximum frequency at which the calculation of the power spectral density
      #    is cutoff. The default value should be fine for most machines and accelerometer combinations and
      #    avoid touching it unless you know what you're doing.
-     # dpi: 300
-     #    Controls the resolution of the generated graphs. The default value of 300 dpi was optimized
+     # dpi: 150
+     #    Controls the resolution of the generated graphs. The default value of 150 dpi was optimized
      #    and strikes a balance between performance and readability, ensuring that graphs are clear
      #    without using too much RAM to generate them. Usually, you shouldn't need to change this value.
      ```

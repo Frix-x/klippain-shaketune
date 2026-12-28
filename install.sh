@@ -53,7 +53,13 @@ function install_package_requirements {
 
     if [ -n "$packages_to_install" ]; then
         echo "Installing missing packages: $packages_to_install"
-        sudo apt update && sudo apt install -y $packages_to_install
+        if ! sudo apt update; then
+            echo "[ERROR] 'apt update' failed, so the missing packages can't be installed. This is a problem with the package"
+            echo "        sources of your system and not with Shake&Tune: look at the errors above, fix or remove the faulty"
+            echo "        repositories in /etc/apt/sources.list and /etc/apt/sources.list.d/, then run this script again."
+            exit -1
+        fi
+        sudo apt install -y $packages_to_install
     fi
 }
 
