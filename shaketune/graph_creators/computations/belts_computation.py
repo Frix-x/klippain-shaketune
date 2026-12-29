@@ -20,8 +20,8 @@ from ..computation_results import BeltsResult, SignalData
 PEAKS_DETECTION_THRESHOLD = 0.1  # Threshold to detect peaks in the PSD signal (10% of max)
 MAX_PEAK_DISTANCE = 0.4  # Two peaks further apart than this part of their frequency are not the same peak
 EXPECTED_PEAKS = 2  # A belt normally has one or two peaks
-EXTRA_PEAK_PENALTY = 15  # Mechanical health lost when both belts have an extra peak as high as the main one
-PEAK_MISMATCH_PENALTY = 20  # Mechanical health lost when a peak as high as the main one is only on one belt
+EXTRA_PEAK_PENALTY = 15  # Score lost when both belts have an extra peak as high as the main one
+PEAK_MISMATCH_PENALTY = 20  # Score lost when a peak as high as the main one is only on one belt
 SAME_STRENGTH_RATIO = 1.1  # Amplitude ratio under which the difference between the belts is not significant
 
 
@@ -91,11 +91,11 @@ class BeltsComputation:
             unpaired_peaks=pairing_result.unpaired_peaks2,
         )
 
-        # Compute the MHI if needed (for symmetric kinematics)
-        mhi = None
+        # Compute the belts score if needed (for symmetric kinematics)
+        score_text = None
         if self.kinematics in {'limited_corexy', 'corexy', 'limited_corexz', 'corexz'}:
-            mhi = self._describe_health(self._compute_health(signal1, signal2, pairing_result.mismatch))
-            ConsoleOutput.print(mhi)
+            score_text = self._describe_score(self._compute_score(signal1, signal2, pairing_result.mismatch))
+            ConsoleOutput.print(score_text)
             strength = self._describe_strength(belts, [signal1.psd.sum(), signal2.psd.sum()])
             if strength is not None:
                 ConsoleOutput.print(strength)
@@ -121,7 +121,7 @@ class BeltsComputation:
             test_params=self.test_params,
             max_freq=self.max_freq,
             max_scale=self.max_scale,
-            mhi=mhi,
+            score_text=score_text,
         )
 
     def _compute_signal_data(self, data: np.ndarray, common_freqs: np.ndarray, max_freq: float) -> SignalData:
@@ -200,8 +200,8 @@ class BeltsComputation:
             return None
         return f'Belt {belts[int(np.argmax(energies))]} vibrates {ratio:.1f}x more than the other one'
 
-    def _compute_health(self, signal1: SignalData, signal2: SignalData, mismatch: float) -> float:
-        """Compute the Mechanical Health Indicator: the overlap of the curves, lowered by the unexpected peaks"""
+    def _compute_score(self, signal1: SignalData, signal2: SignalData, mismatch: float) -> float:
+        """Compute the belts score: the overlap of the curves, lowered by the unexpected peaks"""
         extra_peaks = 0.0
         for signal in (signal1, signal2):
             heights = np.sort(signal.psd[signal.peaks] / signal.psd.max())[::-1]
@@ -209,16 +209,14 @@ class BeltsComputation:
         penalty = EXTRA_PEAK_PENALTY * extra_peaks + PEAK_MISMATCH_PENALTY * mismatch
         return max(0.0, self._compute_overlap(signal1.psd, signal2.psd) - penalty)
 
-    def _describe_health(self, mhi: float) -> str:
-        return f'Mechanical health: {mhi:.0f}% -- {self._mhi_lut(mhi)}'
-
-    def _mhi_lut(self, mhi: float) -> str:
-        """Convert MHI value to textual description"""
+    def _describe_score(self, score: float) -> str:
+        """Describe the belts score, which depends on the tension of the belts and on the mechanics"""
         ranges = [
             (90, 'Excellent'),
             (80, 'Good'),
             (65, 'Acceptable'),
-            (45, 'Potential signs of a mechanical issue'),
-            (25, 'Likely a mechanical issue'),
+            (45, 'Possible tension or mechanical problem'),
+            (25, 'Likely a tension or mechanical problem'),
         ]
-        return next((message for lower, message in ranges if mhi > lower), 'Mechanical issue detected')
+        description = next((text for lower, text in ranges if score > lower), 'Tension or mechanical problem detected')
+        return f'Belts score: {score:.0f}% -- {description}'

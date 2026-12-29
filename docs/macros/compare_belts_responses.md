@@ -55,18 +55,18 @@ The good zone, wider at the bottom (low-amplitude regions where the deviation do
 
 Paired peaks at the same frequency will be on the same point (labeled α1/α2, β1/β2, ...) and the distance from the center line will show the difference in energy. For paired peaks that also have a frequency delta between them, they are displayed as two points (labeled α1 and α2, ...) and the additional distance between them along the plotted line represents their frequency delta.
 
-### Mechanical health
+### Belts score
 
-This score tells if both belts behave in the same way. It's 100% when the curves form a single one with no more than two peaks:
+This score combines two things: **how similar both belts are**, which mostly depends on their tension, and **how clean the resonances are**, as more than two peaks usually come from a mechanical problem. It's 100% when the curves form a single one with no more than two peaks:
 
-| Score | Mechanical health | For example, if the only difference is the strength |
+| Score | Description | For example, if the only difference is the strength |
 |---:|---|---|
 | above 90% | Excellent | one belt vibrates up to about 1.1x more |
 | 80 to 90% | Good | about 1.2x more |
 | 65 to 80% | Acceptable | about 1.4x more |
-| 45 to 65% | Potential signs of a mechanical issue | about 1.6x more |
-| 25 to 45% | Likely a mechanical issue | about 2x more |
-| under 25% | Mechanical issue detected | about 3x more |
+| 45 to 65% | Possible tension or mechanical problem | about 1.6x more |
+| 25 to 45% | Likely a tension or mechanical problem | about 2x more |
+| under 25% | Tension or mechanical problem detected | about 3x more |
 
 It's computed in three steps:
   1. **The overlap of the curves**: this is the area that both curves have in common, compared to the mean area of the two curves. It decreases when the peaks are not at the same frequency, when a belt vibrates more than the other one, or when the curves have a different shape. This is the main part of the score.
@@ -86,7 +86,7 @@ These penalties are progressive: they use the square of the height of the peaks,
 
 If one belt vibrates at least 1.1x more than the other one, a message in the console tells which one. In this case, look for friction or a tension problem in the path of the other belt, and check that both motors have the same reference, current and driver settings.
 
-The mechanical health is the value to look at first, but don't rely on it alone: always look at the graphs too, since they show where the difference comes from.
+The belts score is the value to look at first, but don't rely on it alone: always look at the graphs too, since they show where the difference comes from.
 
   > **Note**:
   >
