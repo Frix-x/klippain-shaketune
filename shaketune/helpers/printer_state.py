@@ -9,6 +9,7 @@
 from contextlib import contextmanager
 from typing import Any, Dict, Optional
 
+from .compat import get_host_name
 from .console_output import ConsoleOutput
 
 NO_LIMIT = 99999999.9  # finite, as Kalico divides by these limits
@@ -22,6 +23,7 @@ def describe_printer(printer) -> Dict[str, Any]:
     settings = printer.lookup_object('configfile').get_status(eventtime)['settings']
     limits = ('max_velocity', 'max_accel', 'minimum_cruise_ratio', 'square_corner_velocity')
     return {
+        'host': get_host_name(printer),
         'host_version': printer.get_start_args().get('software_version'),
         'kinematics': settings['printer']['kinematics'],
         'position': list(toolhead.get_position()[:3]),

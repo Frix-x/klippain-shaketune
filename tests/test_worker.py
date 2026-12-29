@@ -103,6 +103,7 @@ def test_details_are_saved_with_the_samples(printer, start_worker, tmp_path):
         'overflows': len(batches) - 1,
     }
     assert measurement['printer'] == {
+        'host': 'Klipper',
         'host_version': 'v0.14.0',
         'kinematics': 'corexy',
         'position': [10.0, 20.0, 30.0],
