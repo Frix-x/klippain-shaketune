@@ -70,6 +70,11 @@ def test_stuck_accelerometer_is_an_error(stuck_from):
         repair_measurements([{'name': 'belt_A', 'samples': samples}])
 
 
+def test_measurement_without_samples_is_an_error():
+    with pytest.raises(ValueError, match='belt_A does not have any accelerometer sample'):
+        repair_measurements([{'name': 'belt_A', 'samples': np.empty((0, 4))}])
+
+
 def test_short_constant_part_is_accepted():
     samples = sine(70.0)
     samples[: SAMPLE_RATE // 2, 1:] = 0.0

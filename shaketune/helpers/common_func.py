@@ -16,8 +16,9 @@ import numpy as np
 trapezoid = np.trapezoid if hasattr(np, 'trapezoid') else np.trapz
 
 
-# Compute natural resonant frequency and damping ratio by using the half power bandwidth method with interpolated frequencies
-def compute_mechanical_parameters(psd, freqs, min_freq=None):
+# Compute natural resonant frequency and damping ratio by using the half power bandwidth method with interpolated frequencies.
+# The resonance is searched between min_freq and max_freq, but its width is measured on the whole signal
+def compute_mechanical_parameters(psd, freqs, min_freq=None, max_freq=None):
     max_under_min_freq = False
 
     if min_freq is not None:
@@ -29,13 +30,12 @@ def compute_mechanical_parameters(psd, freqs, min_freq=None):
     else:
         min_freq_index = 0
 
-    # Consider only the part of the signal above min_freq
-    psd_above_min_freq = psd[min_freq_index:]
-    if len(psd_above_min_freq) == 0:
+    max_freq_index = len(freqs) if max_freq is None else np.searchsorted(freqs, max_freq, side='right')
+    psd_in_range = psd[min_freq_index:max_freq_index]
+    if len(psd_in_range) == 0:
         return None, None, None, max_under_min_freq
 
-    max_power_index_above_min_freq = np.argmax(psd_above_min_freq)
-    max_power_index = max_power_index_above_min_freq + min_freq_index
+    max_power_index = np.argmax(psd_in_range) + min_freq_index
     fr = freqs[max_power_index]
     max_power = psd[max_power_index]
 

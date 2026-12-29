@@ -42,6 +42,14 @@ def test_mechanical_parameters_of_a_flat_signal_have_no_damping_ratio():
     assert zeta is None
 
 
+def test_width_of_a_resonance_is_measured_beyond_the_maximum_frequency():
+    freqs = np.linspace(0, 400, 801)
+    psd = 1 / ((1 - (freqs / 98) ** 2) ** 2 + (0.1 * freqs / 98) ** 2) + 500 * np.exp(-(((freqs - 300) / 2) ** 2))
+    fr, zeta, _, _ = compute_mechanical_parameters(psd, freqs, max_freq=100.0)
+    assert fr == pytest.approx(98.0, abs=0.5)
+    assert zeta == pytest.approx(compute_mechanical_parameters(psd[freqs < 200], freqs[freqs < 200])[1])
+
+
 @pytest.mark.parametrize('index', [4, 8, 390])
 def test_detect_peaks_near_the_ends_of_the_curve(index):
     freqs = np.linspace(0, 200, 401)

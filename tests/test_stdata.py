@@ -51,11 +51,20 @@ def test_uncommitted_file_is_deleted(tmp_path):
     assert list(tmp_path.iterdir()) == []
 
 
-def test_incomplete_file_is_rejected(tmp_path):
-    file = tmp_path / 'cut.stdata'
-    line = json.dumps({'name': 'belt_A', 'samples': SAMPLES.tolist()}) + '\n'
-    file.write_bytes(ZstdCompressor(level=11).compress(line.encode())[:-20])
-    with pytest.raises(ValueError):
+@pytest.mark.parametrize('damage', ['cut', 'cut_in_a_measurement', 'corrupted', 'not_compressed'])
+def test_damaged_file_is_rejected(tmp_path, damage):
+    samples = np.random.default_rng(0).random((20000, 4)).tolist()
+    content = ZstdCompressor(level=1).compress(f'{json.dumps({"name": "belt_A", "samples": samples})}\n'.encode())
+    middle = len(content) // 2
+    damaged = {
+        'cut': content[:20],
+        'cut_in_a_measurement': content[:middle],
+        'corrupted': content[:middle] + bytes(500) + content[middle + 500 :],
+        'not_compressed': b'not a recording' * 10,
+    }
+    file = tmp_path / 'damaged.stdata'
+    file.write_bytes(damaged[damage])
+    with pytest.raises(ValueError, match='incomplete'):
         load_measurements([file])
 
 

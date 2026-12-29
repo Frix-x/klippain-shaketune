@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any, Dict, List, TypedDict
 
 import numpy as np
-from zstandard import ZstdCompressor, ZstdDecompressor
+from zstandard import ZstdCompressor, ZstdDecompressor, ZstdError
 
 COMPRESSION_LEVEL = 11  # Zstandard compression level (0 to 22, higher is slower but better compression)
 CSV_HEADER = '#time,accel_x,accel_y,accel_z'
@@ -86,13 +86,16 @@ class StdataWriter:
 
 def load_stdata(filename: Path) -> List[Measurement]:
     measurements = []
-    with open(filename, 'rb') as f, ZstdDecompressor().stream_reader(f) as decompressor:
-        for line in TextIOWrapper(decompressor, encoding='utf-8'):
-            if line.strip():
-                measurement = json.loads(line)
-                # Convert to NumPy right away as nested lists use a lot more memory
-                measurement['samples'] = np.asarray(measurement['samples'], dtype=np.float64)
-                measurements.append(measurement)
+    try:
+        with open(filename, 'rb') as f, ZstdDecompressor().stream_reader(f) as decompressor:
+            for line in TextIOWrapper(decompressor, encoding='utf-8'):
+                if line.strip():
+                    measurement = json.loads(line)
+                    # Convert to NumPy right away as nested lists use a lot more memory
+                    measurement['samples'] = np.asarray(measurement['samples'], dtype=np.float64)
+                    measurements.append(measurement)
+    except (ZstdError, ValueError) as err:
+        raise ValueError(f'{filename} is damaged or incomplete!') from err
     if not measurements:
         raise ValueError(f'{filename} is empty or incomplete!')
     return measurements

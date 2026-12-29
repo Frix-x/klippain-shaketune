@@ -198,8 +198,7 @@ class ShaperComputation:
         calib_data.normalize_to_frequencies()
 
         # We compute the damping ratio using the Klipper's default value if it fails
-        in_range = calib_data.freq_bins <= max_freq
-        fr, zeta, _, _ = compute_mechanical_parameters(calib_data.psd_sum[in_range], calib_data.freq_bins[in_range])
+        fr, zeta, _, _ = compute_mechanical_parameters(calib_data.psd_sum, calib_data.freq_bins, max_freq=max_freq)
         zeta = zeta if zeta is not None else 0.1
 
         # First we find the best shapers using the Klipper's standard algorithms. This will give us Klipper's

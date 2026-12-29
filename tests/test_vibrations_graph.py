@@ -39,7 +39,8 @@ def test_good_speeds_are_sorted_from_best_to_worse(computation):
 
 
 def test_single_good_speed_beside_a_peak_is_kept(computation):
-    assert computation._filter_and_split_ranges(SPEEDS, [(46, 54, 10.0)], {50.0: 50}, 3) == [(46, 46, 10.0), (54, 54, 10.0)]
+    result = computation._filter_and_split_ranges(SPEEDS, [(46, 54, 10.0)], {50.0: 50}, 3)
+    assert result == [(46, 46, 10.0), (54, 54, 10.0)]
 
 
 def test_no_good_speed_is_left_when_a_peak_covers_the_only_range(computation):
