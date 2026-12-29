@@ -67,7 +67,7 @@ class GraphCreator(abc.ABC):
                 'Output target not defined. Please call define_output_target() before trying to save the figure!'
             )
 
-        fig.savefig(f'{self._output_target.with_suffix(".png")}', dpi=self._config.dpi)
+        fig.savefig(f'{self._output_target}.png', dpi=self._config.dpi)
 
     def define_output_target(self, filepath: Path) -> None:
         """Define the output file path"""

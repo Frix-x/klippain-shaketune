@@ -5,9 +5,11 @@ import time
 from types import SimpleNamespace
 
 import pytest
+from matplotlib.figure import Figure
 from fake_host import CommandError, FakePrinter
 
 from shaketune import worker_client
+from shaketune.graph_creators import StaticGraphCreator
 from shaketune.helpers.recorder import Recorder
 from shaketune.helpers.stdata import load_stdata
 from shaketune.shaketune_config import ShakeTuneConfig
@@ -84,6 +86,18 @@ def test_record_and_create_graph(printer, start_worker, tmp_path):
     assert accelerometer.client.msgs == []
     assert accelerometer.client.is_finished
     assert any('graph created successfully' in message for message in printer.lookup_object('gcode').messages)
+
+
+def test_dotted_png_name_preserves_previous_graph(tmp_path):
+    previous_graph = tmp_path / 'calibration.png'
+    previous_graph.write_bytes(b'previous report')
+    output = tmp_path / 'calibration.1.png'
+    graph = StaticGraphCreator(ShakeTuneConfig(tmp_path))
+    graph.define_output_target(output)
+    graph._save_figure(Figure())
+
+    assert previous_graph.read_bytes() == b'previous report'
+    assert output.is_file()
 
 
 def test_details_are_saved_with_the_samples(printer, start_worker, tmp_path):
