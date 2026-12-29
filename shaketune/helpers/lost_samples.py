@@ -49,7 +49,9 @@ def repair_measurements(measurements: List[Measurement]) -> List[Measurement]:
     lost_count = total_count = 0
     for measurement in measurements:
         samples = np.asarray(measurement['samples'])
-        if len(samples) > 0 and is_stuck(samples):
+        if len(samples) == 0:
+            raise ValueError(f'The measurement {measurement["name"]} does not have any accelerometer sample!')
+        if is_stuck(samples):
             raise ValueError(
                 f'The accelerometer stopped measuring during {measurement["name"]}! Please check its connection'
             )

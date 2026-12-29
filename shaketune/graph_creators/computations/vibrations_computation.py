@@ -269,7 +269,8 @@ class VibrationsComputation:
         for angle in measured_angles:
             # Calculate the sum of PSDs for the current angle and then convolve
             sum_curve = np.sum(np.array([psds[angle][speed] for speed in psds[angle]]), axis=0)
-            motor_profiles[angle] = np.convolve(sum_curve / len(psds[angle]), conv_filter, mode='same')
+            padded_curve = np.pad(sum_curve / len(psds[angle]), (10, 9), mode='edge')
+            motor_profiles[angle] = np.convolve(padded_curve, conv_filter, mode='valid')
 
             # Calculate weights
             angle_energy = (
@@ -303,7 +304,6 @@ class VibrationsComputation:
         # We want to project the motor vibrations measured on their own axes on the [0, 360] range
         spectrum_angles = np.linspace(0, 360, 720)  # One point every 0.5 degrees
         spectrum_speeds = np.linspace(min(measured_speeds), max(measured_speeds), len(measured_speeds) * 6)
-        measured_speeds_arr = np.asarray(measured_speeds, dtype=float)
 
         # Precompute trigonometric values and constant before the loop
         angle_radians = np.deg2rad(spectrum_angles)
@@ -321,16 +321,14 @@ class VibrationsComputation:
         else:
             raise ValueError(f'Unsupported kinematics for vibrations spectrogram: {kinematics}')
 
-        # Interpolate both measured motor curves in one batch per motor instead of per cell.
-        vibrations_1_curve = np.array([data[measured_angles[0]].get(speed, 0) for speed in measured_speeds_arr], dtype=float)
-        vibrations_2_curve = np.array([data[measured_angles[1]].get(speed, 0) for speed in measured_speeds_arr], dtype=float)
-
-        spectrum_vibrations = self._interp_with_linear_extrapolation(
-            speed_1.ravel(), measured_speeds_arr, vibrations_1_curve
-        ).reshape(speed_1.shape)
-        spectrum_vibrations += self._interp_with_linear_extrapolation(
-            speed_2.ravel(), measured_speeds_arr, vibrations_2_curve
-        ).reshape(speed_2.shape)
+        # Each motor uses its own speeds, so a missing one is interpolated
+        spectrum_vibrations = np.zeros_like(speed_1)
+        for angle, speeds in zip(measured_angles, (speed_1, speed_2)):
+            motor_speeds = np.array(sorted(data[angle]), dtype=float)
+            motor_curve = np.array([data[angle][speed] for speed in sorted(data[angle])], dtype=float)
+            vibrations = self._interp_with_linear_extrapolation(speeds.ravel(), motor_speeds, motor_curve)
+            # The extrapolation can go below zero, which is not possible for an energy
+            spectrum_vibrations += np.maximum(vibrations, 0.0).reshape(speeds.shape)
 
         return spectrum_angles, spectrum_speeds, spectrum_vibrations
 
@@ -423,12 +421,12 @@ class VibrationsComputation:
                 current_start = start
 
                 for peak_index in intersecting_peaks_indices:
-                    before_peak_end = max(current_start, peak_index - deletion_range)
-                    if current_start < before_peak_end:
+                    before_peak_end = peak_index - deletion_range - 1
+                    if current_start <= before_peak_end:
                         filtered_good_speeds.append((current_start, before_peak_end, energy))
                     current_start = peak_index + deletion_range + 1
 
-                if current_start < end:
+                if current_start <= end:
                     filtered_good_speeds.append((current_start, end, energy))
 
         # Sorting by start point once and then merge overlapping ranges
