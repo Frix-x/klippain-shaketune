@@ -132,12 +132,14 @@ def test_create_vibrations_profile(run_gcode, kinematics):
 
 # Compute the movements again from the saved details, and compare the response of the virtual machine with the samples.
 # Only the beginning is compared, as the hosts pause the movements at random when they run without a real clock
-def test_saved_details_describe_the_movements(run_gcode):
+def test_saved_details_describe_the_movements(run_gcode, host_dir):
     run = run_gcode('G28', 'AXES_SHAPER_CALIBRATION AXIS=X FREQ_END=60 HZ_PER_SEC=5', extra_config=SWEEPING_CONFIG)
     assert_graphs(run, 1)
     (measurement,) = load_stdata(run.results('.stdata')[0])
     test, times = measurement['test'], measurement['samples'][:, 0]
     assert measurement['sensor']['name'] == 'virtual_accelerometer'
+    is_kalico = (host_dir / 'klippy/extras/danger_options.py').exists()
+    assert measurement['printer']['host'] == ('Kalico' if is_kalico else 'Klipper')
     assert test['mode'] == 'SWEEPING'
     assert test['direction'] == [1.0, 0.0, 0.0]
 

@@ -91,12 +91,7 @@ class BeltsPlotter(PlotterStrategy):
         ]
 
         if data['kinematics'] in {'limited_corexy', 'corexy', 'limited_corexz', 'corexz'}:
-            title_lines.extend(
-                [
-                    {'x': 0.481, 'y': 0.953, 'va': 'top', 'fontsize': 10, 'text': f'| {data["similarity_text"]}'},
-                    {'x': 0.480, 'y': 0.920, 'va': 'top', 'fontsize': 13, 'text': f'| {data["mhi"]}'},
-                ]
-            )
+            title_lines.append({'x': 0.480, 'y': 0.945, 'va': 'top', 'fontsize': 15, 'text': f'| {data["score_text"]}'})
 
         self.add_title(fig, title_lines)
 
@@ -153,7 +148,7 @@ class BeltsPlotter(PlotterStrategy):
 
         # Annotate paired peaks
         for _, (peak1, peak2) in enumerate(signal1.paired_peaks):
-            label = PlottingConstants.ALPHABET[paired_peak_count]
+            label = PlottingConstants.get_pair_name(paired_peak_count)
 
             ax.plot(signal1.freqs[peak1[0]], signal1.psd[peak1[0]], 'x', color='black')
             ax.plot(signal2.freqs[peak2[0]], signal2.psd[peak2[0]], 'x', color='black')
@@ -188,7 +183,7 @@ class BeltsPlotter(PlotterStrategy):
         offsets_table_data = []
 
         for _, (peak1, peak2) in enumerate(signal1.paired_peaks):
-            label = PlottingConstants.ALPHABET[_]
+            label = PlottingConstants.get_pair_name(_)
             amplitude_offset = abs(((signal2.psd[peak2[0]] - signal1.psd[peak1[0]]) / psd_highest_max) * 100)
             frequency_offset = abs(signal2.freqs[peak2[0]] - signal1.freqs[peak1[0]])
             offsets_table_data.append([f'Peaks {label}', f'{frequency_offset:.1f} Hz', f'{amplitude_offset:.1f} %'])
@@ -249,7 +244,7 @@ class BeltsPlotter(PlotterStrategy):
 
         # Annotate paired peaks
         for _, (peak1, peak2) in enumerate(signal1.paired_peaks):
-            label = PlottingConstants.ALPHABET[paired_peak_count]
+            label = PlottingConstants.get_pair_name(paired_peak_count)
             freq1 = signal1.freqs[peak1[0]]
             freq2 = signal2.freqs[peak2[0]]
 

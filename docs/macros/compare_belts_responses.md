@@ -41,6 +41,12 @@ Aside from the actual belt tension, the resonant frequency/amplitude of the curv
 
 **If these three parameters are met, there is no way that the curves could be different** or you can be sure that there is an underlying problem in at least one of the belt paths. Also, if the belt graphs have low amplitude curves and/or a lot of noise, you will probably also have poor input shaper graphs. So before you continue, ensure that you have good belt graphs by fixing your mechanical issues first.
 
+#### How the peaks are paired
+
+Paired peaks have the same Greek letter (α1 on belt A and α2 on belt B, then β1 and β2, ...), and the table gives the differences between them. Peaks that are only on one belt are shown with a red number.
+
+Each peak can only be used once, and Shake&Tune looks for the best match of all the peaks together, not only for the closest ones. For example, if both peaks of a belt are 10 Hz higher than on the other belt, they are still paired in the right order. Two peaks can be paired up to a distance of **40% of their frequency**: 15 Hz around 37 Hz, or 20 Hz around 50 Hz. This limit follows the frequency because the same distance in Hz means a bigger difference of tension at a low frequency.
+
 ### Cross-belts comparison plot
 
 The Cross-Belts plot is an innovative cool way to compare the frequency profiles of the belts at every frequency point. In this plot, each point marks the amplitude response of each belt at different frequencies, connected point by point to trace the frequency spectrum. Ideally, these points should align on the diagonal center line, indicating that both belts have matching energy response values at each frequency. 
@@ -49,20 +55,38 @@ The good zone, wider at the bottom (low-amplitude regions where the deviation do
 
 Paired peaks at the same frequency will be on the same point (labeled α1/α2, β1/β2, ...) and the distance from the center line will show the difference in energy. For paired peaks that also have a frequency delta between them, they are displayed as two points (labeled α1 and α2, ...) and the additional distance between them along the plotted line represents their frequency delta.
 
-### Curves similarity and mechanical health
+### Belts score
 
-  1. **The curves similarity** compares the shape of the two curves and the frequency of their peaks across their entire range. A value close to 100% means that both belts react in the same way, which usually indicates an equal tension. It doesn't look at the height of the curves.
-  2. **The strength** completes it by comparing the height of the curves: it tells if one belt vibrates more than the other for the same movements. This is why you can have a similarity of 99%, *but* a belt that is 1.5x stronger: both belts resonate at the same frequencies, only not as much. A difference under 10% is normal and shown as the same strength. If one belt is clearly stronger, look for friction or a tension problem in the path of the other one, and check that both motors have the same reference, current and driver settings.
-  3. **The mechanical health** is a score that combines everything measured on both belts. It starts from 100% and decreases when the curves have a different shape or a different strength, and when there are unpaired peaks or more than two pairs of peaks: the higher these extra peaks are, the more they count. A noisy signal also lowers it. This is the value to look at first, but it can sometimes be misleading, so don't rely on it alone and look at the graphs too.
+This score combines two things: **how similar both belts are**, which mostly depends on their tension, and **how clean the resonances are**, as more than two peaks usually come from a mechanical problem. It's 100% when the curves form a single one with no more than two peaks:
 
-| Score | Mechanical health | For example, on two belts with the same frequency |
+| Score | Description | For example, if the only difference is the strength |
 |---:|---|---|
-| above 90% | Excellent | one belt up to about 1.2x stronger |
-| 80 to 90% | Good | about 1.3x stronger |
-| 65 to 80% | Acceptable | about 1.5x stronger |
-| 45 to 65% | Potential signs of a mechanical issue | about 1.7x stronger |
-| 25 to 45% | Likely a mechanical issue | about 2x stronger |
-| under 25% | Mechanical issue detected | about 3x stronger |
+| above 90% | Excellent | one belt vibrates up to about 1.1x more |
+| 80 to 90% | Good | about 1.2x more |
+| 65 to 80% | Acceptable | about 1.4x more |
+| 45 to 65% | Possible tension or mechanical problem | about 1.6x more |
+| 25 to 45% | Likely a tension or mechanical problem | about 2x more |
+| under 25% | Tension or mechanical problem detected | about 3x more |
+
+It's computed in three steps:
+  1. **The overlap of the curves**: this is the area that both curves have in common, compared to the mean area of the two curves. It decreases when the peaks are not at the same frequency, when a belt vibrates more than the other one, or when the curves have a different shape. This is the main part of the score.
+  1. **The mismatch of the peaks**: up to 20 points are removed for each peak that is only on one belt. When two peaks are paired, this penalty starts from zero and grows with the distance and the difference of height between them.
+  1. **The extra peaks**: up to 15 points are removed for each peak after the second one, even if both belts have it. If it's only on one belt, it's half of this value, in addition to the mismatch.
+
+These penalties are progressive: they use the square of the height of the peaks, compared to the highest one of the belt, and the square of their distance. So small peaks and small differences almost don't count:
+
+| Points removed, in addition to the overlap | 20% high | 50% high | 100% high |
+|---|---:|---:|---:|
+| Peak on only one belt (step 2) | 0.8 | 5 | 20 |
+| Third peak on both belts (step 3) | 0.6 | 3.8 | 15 |
+
+| Distance between the main peaks, around 50 Hz | 3 Hz | 5 Hz | 10 Hz | 15 Hz | 20 Hz |
+|---|---:|---:|---:|---:|---:|
+| Points removed, in addition to the overlap (step 2) | 0.9 | 2.5 | 10 | 22.5 | 40 |
+
+If one belt vibrates at least 1.1x more than the other one, a message in the console tells which one. In this case, look for friction or a tension problem in the path of the other belt, and check that both motors have the same reference, current and driver settings.
+
+The belts score is the value to look at first, but don't rely on it alone: always look at the graphs too, since they show where the difference comes from.
 
   > **Note**:
   >
