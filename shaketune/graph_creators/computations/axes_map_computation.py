@@ -541,6 +541,10 @@ class AxesMapComputation:
             status = 'error'
             messages.append('Same accelerometer axis detected for multiple machine axes!')
 
+        elif np.linalg.det(direction_vectors) < 0:
+            status = 'warning'
+            messages.append('Impossible (mirrored) orientation: an axis of the printer is probably reversed')
+
         # Check 2: Confidence levels
         avg_confidence = np.mean(confidences)
         if avg_confidence < self.MIN_CONFIDENCE:

@@ -82,6 +82,7 @@ from .plotting_utils import SpectrogramHelper, TableHelper  # noqa: E402
 from .shaper_graph_creator import ShaperGraphCreator  # noqa: E402
 from .static_graph_creator import StaticGraphCreator  # noqa: E402
 from .vibrations_graph_creator import VibrationsGraphCreator  # noqa: E402
+from ..helpers.lost_samples import repair_measurements  # noqa: E402
 from ..helpers.stdata import Measurement  # noqa: E402
 from ..shaketune_config import ShakeTuneConfig  # noqa: E402
 
@@ -100,7 +101,7 @@ def create_graph(
     graph_creator = GraphCreatorFactory.create_graph_creator(graph_type, config)
     graph_creator.configure(**options)
     graph_creator.define_output_target(output)
-    graph_creator.create_graph(measurements)
+    graph_creator.create_graph(repair_measurements(measurements))
 
 
 __all__ = [

@@ -44,6 +44,24 @@ The "sweeping" test superimposes a slow motion sweep on top of the usual back-an
 On the other hand, if you're looking for mechanical problems (like a wobbly toolhead, binding axis, loose belts, or other gremlins), the pulse-only mode can actually be more revealing. In fact, because the sweep mode smooths things out, it can hide some of the problems you want to find and fix. So if you're in full diagnostic mode, my advice is to use the pulse-only test and try placing the accelerometer in different places, like the nozzle tip, to better see the problems and fix them. Once everything is fixed, if there's still a bit of noise on your graphs, you can switch back to sweep mode for one last nice, clean reading.
 
 
+### Is the signal above 150 Hz real?
+
+By default, the test shakes the machine up to 135 Hz, but the graphs go up to 200 Hz. You may read that everything above 150 Hz is noise and should be cut. This is not true: the machine really vibrates there.
+
+![](images/generalities/harmonics_spectrogram.png)
+
+This spectrogram goes up to 400 Hz to show where this signal comes from:
+  1. **Harmonics of the test**: the toolhead is not shaken with a perfect sine wave, but with sudden changes of acceleration. This also excites the machine at 3 times, 5 times, etc. the tested frequency. Friction, play and motors can add the other multiples (2, 4, etc.). They are the diagonal lines above the main one.
+  1. **Movement of the motors**: their steps create vibrations during all the movements, like the horizontal band near 240 Hz on this printer.
+  1. **Noise**: a fan usually makes a thin horizontal line that never stops. On the printer used for this example, the noise measured at rest was less than 1% of the energy between 150 and 200 Hz.
+
+However, be careful when reading this part of the graph. Above the tested range, the machine is shaken with more than 100 times less energy, so a small peak can hide a real resonance, and its height can't be compared with the other peaks. To check it, run the test again with a higher `FREQ_END`.
+
+There is no need to cut this part to choose a filter: Klipper already ignores what is lower than 5% of the highest peak. It also has little effect on ringing: for the same acceleration, a vibration at 170 Hz moves the toolhead about 12 times less than one at 50 Hz.
+
+These proportions come from a single printer and will be different on yours.
+
+
 ## Theory behind it
 
 ### Modeling the motion system

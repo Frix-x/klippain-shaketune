@@ -122,6 +122,8 @@ Such graph patterns can arise from various factors, and there isn't a one-size-f
 
 Using CANBUS toolheads with an integrated accelerometer chip can sometimes pose challenges if the CANBUS speed is set too low. While users might lower the bus speed to fix Klipper's timing errors, this change will also affect input shaping measurements. An example outcome of a low bus speed is the following graph that, though generally well-shaped, appears jagged and spiky throughout. Additional low-frequency energy might also be present. For optimal accelerometer board operation on your CANBUS toolhead, a speed setting of 500k is the minimum, but 1M is advisable. You might want to look at [this excellent guide by Esoterical](https://canbus.esoterical.online/).
 
+A bus that is too slow also loses some of the accelerometer samples, which makes the resonances appear at a lower frequency than the real one. Shake&Tune detects the missing samples, estimates them to keep the right frequencies, and prints a warning in the console with the share of lost samples. The graph is then usable, but it's still better to fix the problem and measure again.
+
 | CANBUS problem present | CANBUS problem solved |
 | --- | --- |
 | ![](../images/shaper_graphs/low_canbus.png) | ![](../images/shaper_graphs/low_canbus_solved.png) |

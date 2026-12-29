@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import BinaryIO
 
 from .helpers.console_output import ConsoleOutput
-from .helpers.worker_protocol import GRAPH, JOB, MEASUREMENT, SAMPLES, read_message
+from .helpers.worker_protocol import DETAILS, GRAPH, JOB, MEASUREMENT, SAMPLES, read_message
 from .shaketune_config import ShakeTuneConfig
 
 
@@ -32,7 +32,8 @@ def run(stream: BinaryIO) -> None:
     job = json.loads(payload)
     config = ShakeTuneConfig.from_dict(job['config'])
     output = Path(job['output'])
-    ConsoleOutput.print(f'Shake&Tune version: {ShakeTuneConfig.get_git_version()}')
+    version = ShakeTuneConfig.get_git_version()
+    ConsoleOutput.print(f'Shake&Tune version: {version}')
 
     from .helpers.stdata import StdataWriter, load_stdata
 
@@ -45,8 +46,11 @@ def run(stream: BinaryIO) -> None:
             kind, payload = message
             if kind == MEASUREMENT:
                 writer.start_measurement(payload.decode())
+                writer.add_details({'shaketune_version': version})
             elif kind == SAMPLES:
                 writer.add_samples(array('d', payload))
+            elif kind == DETAILS:
+                writer.add_details(json.loads(payload))
             elif kind == GRAPH:
                 options = json.loads(payload)
                 writer.commit()

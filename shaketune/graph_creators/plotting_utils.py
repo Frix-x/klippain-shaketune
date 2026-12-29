@@ -35,6 +35,11 @@ class PlottingConstants:
     MAX_VIBRATIONS_PLOTTED = 80.0
     MAX_VIBRATIONS_PLOTTED_ZOOM = 1.25
 
+    @classmethod
+    def get_pair_name(cls, index):
+        """Return a Greek letter, repeated after the end of the alphabet: α, β, ..., ω, αα, ββ, ..."""
+        return cls.ALPHABET[index % len(cls.ALPHABET)] * (index // len(cls.ALPHABET) + 1)
+
 
 class AxesConfiguration:
     """Helper class for configuring matplotlib axes"""

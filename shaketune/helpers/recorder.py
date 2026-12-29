@@ -11,9 +11,10 @@ import time
 from array import array
 from contextlib import contextmanager
 from itertools import chain
-from typing import Optional
+from typing import Any, Dict, Iterator, Optional
 
 from ..worker_client import WorkerClient
+from .printer_state import describe_accelerometer, describe_printer
 
 DRAIN_INTERVAL = 0.25  # seconds
 
@@ -35,18 +36,24 @@ class Recorder:
         self._worker = worker
         self._client = None
         self._sample_count = 0
+        self._losses = {}
 
-    # Record everything that happens in the "with" block as one measurement
+    # Record everything that happens in the "with" block as one measurement. The block can add details about its test
+    # to the given dictionary, to save them with the samples
     @contextmanager
-    def record(self, name: str):
+    def record(self, name: str) -> Iterator[Dict[str, Any]]:
         self._worker.start_measurement(f'{name}_{time.strftime("%Y%m%d_%H%M%S")}')
         self._sample_count = 0
+        self._losses = {}
+        details = {'printer': describe_printer(self._printer)}
         self._client = self._accelerometer.start_internal_client()
         timer = self._reactor.register_timer(self._handle_drain_timer, self._reactor.monotonic() + DRAIN_INTERVAL)
         try:
-            yield
+            yield details
             self._client.finish_measurements()
             self._drain()
+            sensor = {**describe_accelerometer(self._printer, self._accelerometer), **self._losses}
+            self._worker.add_details({**details, 'sensor': sensor})
         finally:
             self._reactor.unregister_timer(timer)
             self._client.is_finished = True
@@ -66,6 +73,8 @@ class Recorder:
             messages, self._client.msgs = self._client.msgs, []
             for message in messages:
                 self._send(self._trim(message['data']))
+                # The hosts count these since the start of the measurement
+                self._losses = {name: message[name] for name in ('errors', 'overflows') if name in message}
         else:
             self._send(self._client.get_samples())
 

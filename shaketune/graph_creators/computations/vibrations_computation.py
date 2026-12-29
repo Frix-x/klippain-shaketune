@@ -27,6 +27,7 @@ CURVE_SIMILARITY_SIGMOID_K = 0.5
 SPEEDS_VALLEY_DETECTION_THRESHOLD = 0.7  # Lower is more sensitive
 SPEEDS_AROUND_PEAK_DELETION = 3  # to delete +-3mm/s around a peak
 ANGLES_VALLEY_DETECTION_THRESHOLD = 1.1  # Lower is more sensitive
+PSD_WINDOW_TIME = 0.5  # seconds
 
 
 class VibrationsComputation:
@@ -63,16 +64,21 @@ class VibrationsComputation:
         target_freqs = None
 
         shaper_calibrate, _ = get_shaper_calibrate_module()
+        if not all('steady_periods' in measurement for measurement in self.measurements):
+            ConsoleOutput.print(
+                'This recording was made with an older version of Shake&Tune: the accelerations are part of the analysis, '
+                'which increases the energy at high speeds'
+            )
 
         for measurement in self.measurements:
-            data = np.asarray(measurement['samples'])
-            if data is None:
-                continue  # Measurement data is not in the expected format or is empty, skip it
-
             angle, speed = self._extract_angle_and_speed(measurement['name'])
-            freq_response = process_accelerometer_data_compat(shaper_calibrate, data)
-            first_freqs = freq_response.freq_bins
-            psd_sum = freq_response.psd_sum
+            data = np.asarray(measurement['samples'])
+            if 'steady_periods' in measurement:
+                first_freqs, psd_sum = self._compute_steady_psd(data, measurement['steady_periods'])
+            else:
+                freq_response = process_accelerometer_data_compat(shaper_calibrate, data)
+                first_freqs = freq_response.freq_bins
+                psd_sum = freq_response.psd_sum
 
             if not target_freqs_initialized:
                 target_freqs = first_freqs[first_freqs <= self.max_freq]
@@ -217,6 +223,30 @@ class VibrationsComputation:
             motor_res_idx=motor_res_idx,
         )
 
+    def _compute_steady_psd(self, data: np.ndarray, periods: List[List[float]]) -> Tuple[np.ndarray, np.ndarray]:
+        """Average the PSD of the constant speed phases. They are never joined, as this would create steps in the signal"""
+        times = data[:, 0]
+        sample_rate = (len(data) - 1) / (times[-1] - times[0])
+        fft_size = 1 << int(PSD_WINDOW_TIME * sample_rate - 1).bit_length()
+
+        psds = []
+        for start_time, end_time in periods:
+            samples = data[np.searchsorted(times, start_time) : np.searchsorted(times, end_time), 1:]
+            window_size = min(len(samples), fft_size)
+            if window_size < 2:
+                continue
+            window = np.kaiser(window_size, 6.0)[:, None]
+            for start in range(0, len(samples) - window_size + 1, max(1, window_size // 2)):
+                chunk = samples[start : start + window_size]
+                spectrum = np.fft.rfft((chunk - chunk.mean(axis=0)) * window, n=fft_size, axis=0)
+                psd = (np.abs(spectrum) ** 2).sum(axis=1) / (sample_rate * (window**2).sum())
+                psd[1:-1] *= 2  # One-sided spectrum
+                psds.append(psd)
+        if not psds:
+            raise ValueError('No accelerometer data was received while the toolhead was at constant speed!')
+
+        return np.fft.rfftfreq(fft_size, 1 / sample_rate), np.mean(psds, axis=0)
+
     def _compute_motor_profiles(
         self,
         freqs: np.ndarray,
@@ -239,7 +269,8 @@ class VibrationsComputation:
         for angle in measured_angles:
             # Calculate the sum of PSDs for the current angle and then convolve
             sum_curve = np.sum(np.array([psds[angle][speed] for speed in psds[angle]]), axis=0)
-            motor_profiles[angle] = np.convolve(sum_curve / len(psds[angle]), conv_filter, mode='same')
+            padded_curve = np.pad(sum_curve / len(psds[angle]), (10, 9), mode='edge')
+            motor_profiles[angle] = np.convolve(padded_curve, conv_filter, mode='valid')
 
             # Calculate weights
             angle_energy = (
@@ -273,7 +304,6 @@ class VibrationsComputation:
         # We want to project the motor vibrations measured on their own axes on the [0, 360] range
         spectrum_angles = np.linspace(0, 360, 720)  # One point every 0.5 degrees
         spectrum_speeds = np.linspace(min(measured_speeds), max(measured_speeds), len(measured_speeds) * 6)
-        measured_speeds_arr = np.asarray(measured_speeds, dtype=float)
 
         # Precompute trigonometric values and constant before the loop
         angle_radians = np.deg2rad(spectrum_angles)
@@ -291,16 +321,14 @@ class VibrationsComputation:
         else:
             raise ValueError(f'Unsupported kinematics for vibrations spectrogram: {kinematics}')
 
-        # Interpolate both measured motor curves in one batch per motor instead of per cell.
-        vibrations_1_curve = np.array([data[measured_angles[0]].get(speed, 0) for speed in measured_speeds_arr], dtype=float)
-        vibrations_2_curve = np.array([data[measured_angles[1]].get(speed, 0) for speed in measured_speeds_arr], dtype=float)
-
-        spectrum_vibrations = self._interp_with_linear_extrapolation(
-            speed_1.ravel(), measured_speeds_arr, vibrations_1_curve
-        ).reshape(speed_1.shape)
-        spectrum_vibrations += self._interp_with_linear_extrapolation(
-            speed_2.ravel(), measured_speeds_arr, vibrations_2_curve
-        ).reshape(speed_2.shape)
+        # Each motor uses its own speeds, so a missing one is interpolated
+        spectrum_vibrations = np.zeros_like(speed_1)
+        for angle, speeds in zip(measured_angles, (speed_1, speed_2)):
+            motor_speeds = np.array(sorted(data[angle]), dtype=float)
+            motor_curve = np.array([data[angle][speed] for speed in sorted(data[angle])], dtype=float)
+            vibrations = self._interp_with_linear_extrapolation(speeds.ravel(), motor_speeds, motor_curve)
+            # The extrapolation can go below zero, which is not possible for an energy
+            spectrum_vibrations += np.maximum(vibrations, 0.0).reshape(speeds.shape)
 
         return spectrum_angles, spectrum_speeds, spectrum_vibrations
 
@@ -393,12 +421,12 @@ class VibrationsComputation:
                 current_start = start
 
                 for peak_index in intersecting_peaks_indices:
-                    before_peak_end = max(current_start, peak_index - deletion_range)
-                    if current_start < before_peak_end:
+                    before_peak_end = peak_index - deletion_range - 1
+                    if current_start <= before_peak_end:
                         filtered_good_speeds.append((current_start, before_peak_end, energy))
                     current_start = peak_index + deletion_range + 1
 
-                if current_start < end:
+                if current_start <= end:
                     filtered_good_speeds.append((current_start, end, energy))
 
         # Sorting by start point once and then merge overlapping ranges

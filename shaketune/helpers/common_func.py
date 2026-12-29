@@ -16,8 +16,9 @@ import numpy as np
 trapezoid = np.trapezoid if hasattr(np, 'trapezoid') else np.trapz
 
 
-# Compute natural resonant frequency and damping ratio by using the half power bandwidth method with interpolated frequencies
-def compute_mechanical_parameters(psd, freqs, min_freq=None):
+# Compute natural resonant frequency and damping ratio by using the half power bandwidth method with interpolated frequencies.
+# The resonance is searched between min_freq and max_freq, but its width is measured on the whole signal
+def compute_mechanical_parameters(psd, freqs, min_freq=None, max_freq=None):
     max_under_min_freq = False
 
     if min_freq is not None:
@@ -29,13 +30,12 @@ def compute_mechanical_parameters(psd, freqs, min_freq=None):
     else:
         min_freq_index = 0
 
-    # Consider only the part of the signal above min_freq
-    psd_above_min_freq = psd[min_freq_index:]
-    if len(psd_above_min_freq) == 0:
+    max_freq_index = len(freqs) if max_freq is None else np.searchsorted(freqs, max_freq, side='right')
+    psd_in_range = psd[min_freq_index:max_freq_index]
+    if len(psd_in_range) == 0:
         return None, None, None, max_under_min_freq
 
-    max_power_index_above_min_freq = np.argmax(psd_above_min_freq)
-    max_power_index = max_power_index_above_min_freq + min_freq_index
+    max_power_index = np.argmax(psd_in_range) + min_freq_index
     fr = freqs[max_power_index]
     max_power = psd[max_power_index]
 
@@ -105,10 +105,12 @@ def detect_peaks(data, indices, detection_threshold, relative_height_threshold=N
 
     num_peaks = len(refined_peaks)
 
-    return num_peaks, np.array(refined_peaks), indices[refined_peaks]
+    refined_peaks = np.array(refined_peaks, dtype=int)
+    return num_peaks, refined_peaks, indices[refined_peaks]
 
 
-# The goal is to find zone outside of peaks (flat low energy zones) in a signal
+# The goal is to find zone outside of peaks (flat low energy zones) in a signal. Return the first and last index of each
+# zone with its mean energy
 def identify_low_energy_zones(power_total, detection_threshold=0.1):
     valleys = []
 
@@ -128,7 +130,7 @@ def identify_low_energy_zones(power_total, detection_threshold=0.1):
             start_idx = i
         elif in_valley and value >= threshold_value:
             in_valley = False
-            valleys.append((start_idx, i))
+            valleys.append((start_idx, i - 1))
 
     # If the last point is still in a valley, close the valley
     if in_valley:
@@ -139,8 +141,8 @@ def identify_low_energy_zones(power_total, detection_threshold=0.1):
     # Calculate mean energy for each valley as a percentage of the maximum of the signal
     valley_means_percentage = []
     for start, end in valleys:
-        if not np.isnan(np.mean(power_total[start:end])):
-            valley_means_percentage.append((start, end, (np.mean(power_total[start:end]) / max_signal) * 100))
+        if not np.isnan(np.mean(power_total[start : end + 1])):
+            valley_means_percentage.append((start, end, (np.mean(power_total[start : end + 1]) / max_signal) * 100))
 
     # Sort valleys based on mean percentage values
     sorted_valleys = sorted(valley_means_percentage, key=lambda x: x[2])
