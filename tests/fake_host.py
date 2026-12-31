@@ -57,12 +57,37 @@ class FakeGCode:
         self.messages.append(message)
 
 
+class FakeToolhead:
+    def get_status(self, eventtime):
+        return {'max_velocity': 300.0, 'max_accel': 5000.0, 'square_corner_velocity': 5.0, 'homed_axes': 'xyz'}
+
+    def get_position(self):
+        return [10.0, 20.0, 30.0, 0.0]
+
+
+class FakeConfigFile:
+    def get_status(self, eventtime):
+        return {
+            'settings': {
+                'printer': {'kinematics': 'corexy'},
+                'input_shaper': {'shaper_type': 'mzv'},
+                'adxl345 hotend': {'axes_map': ['x', 'z', 'y']},
+            }
+        }
+
+
 class FakePrinter:
     command_error = CommandError
 
     def __init__(self):
         self.reactor = FakeReactor()
-        self.objects = {'gcode': FakeGCode(), 'configfile': self}
+        self.objects = {'gcode': FakeGCode(), 'configfile': FakeConfigFile(), 'toolhead': FakeToolhead()}
+
+    def get_start_args(self):
+        return {'software_version': 'v0.14.0'}
+
+    def lookup_objects(self):
+        return list(self.objects.items())
 
     def get_reactor(self):
         return self.reactor

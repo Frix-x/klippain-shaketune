@@ -18,9 +18,13 @@ Call the `CREATE_VIBRATIONS_PROFILE` macro with the speed range you want to meas
 |MIN_SPEED|2|minimum speed of the toolhead in mm/s for the start of the analysis. Increase this on underpowered systems if you experience accelerometer data timeouts at very low speeds|
 |MAX_SPEED|200|maximum speed of the toolhead in mm/s to record for analysis|
 |SPEED_INCREMENT|2|toolhead speed increments in mm/s between each movement|
-|ACCEL|3000|accel in mm/s^2 used for all moves. Try to keep it relatively low to avoid dynamic effects that alter the measurements, but high enough to achieve a constant speed for >~70% of the segments. 3000 is a reasonable default for most printers, unless you want to record at very high speed, in which case you will want to increase SIZE and decrease ACCEL a bit.|
+|ACCEL|3000|accel in mm/s^2 used for all moves. Try to keep it relatively low to avoid dynamic effects that alter the measurements, but high enough to reach a constant speed quickly. 3000 is a reasonable default for most printers|
 |TRAVEL_SPEED|120|speed in mm/s used for all the travels moves|
 |ACCEL_CHIP|None|accelerometer chip name from your Klipper config that you want to force for the test|
+
+  > **Note**:
+  >
+  > Only the parts of the movements at constant speed are analyzed, without the first 0.1 s that follows an acceleration. At high speeds, these parts become short and less precise: if you want to measure above 200 mm/s, increase `SIZE` to 200 or more if your bed allows it.
 
   > **Note**:
   >

@@ -10,6 +10,7 @@
 
 
 import math
+from typing import Tuple
 from typing import Callable
 
 from ..helpers.console_output import ConsoleOutput
@@ -17,6 +18,21 @@ from ..helpers.motors_config_parser import MotorsConfigParser
 from ..helpers.printer_state import motion_settings
 from ..helpers.recorder import Recorder, find_axis_accelerometer
 from ..worker_client import WorkerClient
+
+SETTLING_TIME = 0.1  # seconds for the machine to stop ringing after an acceleration
+END_MARGIN = 0.05  # seconds, as the input shaper starts the deceleration earlier
+MIN_STEADY_TIME = 0.1  # seconds of constant speed needed to measure the vibrations
+TOO_SHORT_ERROR = (
+    'The movements are too short to measure the vibrations at a constant speed of {:.1f} mm/s! '
+    'Increase SIZE or ACCEL, or decrease MAX_SPEED'
+)
+
+
+# Find when a movement that starts and ends at rest is at constant speed. Compared to a movement entirely at this speed,
+# the acceleration and the deceleration add together the duration of one of them
+def _get_steady_period(start_time: float, end_time: float, distance: float, speed: float) -> Tuple[float, float]:
+    ramp_time = end_time - start_time - distance / speed
+    return start_time + ramp_time + SETTLING_TIME, end_time - ramp_time - END_MARGIN
 
 
 def create_vibrations_profile(gcmd, config, start_worker: Callable[..., WorkerClient]) -> None:
@@ -35,10 +51,8 @@ def create_vibrations_profile(gcmd, config, start_worker: Callable[..., WorkerCl
     if min_speed >= max_speed:
         raise gcmd.error('MIN_SPEED must be lower than MAX_SPEED!')
 
-    if (size / (max_speed / 60)) < 0.25:
-        raise gcmd.error(
-            'The size of the movement is too small for the given speed! Increase SIZE or decrease MAX_SPEED!'
-        )
+    if size / max_speed - max_speed / accel < MIN_STEADY_TIME + SETTLING_TIME + END_MARGIN:
+        raise gcmd.error(TOO_SHORT_ERROR.format(max_speed))
 
     printer = config.get_printer()
     toolhead = printer.lookup_object('toolhead')
@@ -120,10 +134,25 @@ def create_vibrations_profile(gcmd, config, start_worker: Callable[..., WorkerCl
 
                     # Back and forth movements to record the vibrations at constant speed in both direction
                     name = f'vib_an{curr_angle:.2f}sp{curr_speed:.2f}'.replace('.', '_')
-                    with recorder.record(name):
-                        for _ in range(movements):
-                            toolhead.move([mid_x + dX, mid_y + dY, z_height, *extra_axes], curr_speed)
-                            toolhead.move([mid_x - dX, mid_y - dY, z_height, *extra_axes], curr_speed)
+                    distance = size * segment_length_multiplier
+                    with recorder.record(name) as details:
+                        details['test'] = {
+                            'speed': curr_speed,
+                            'angle': curr_angle,
+                            'accel': accel,
+                            'distance': distance,
+                        }
+                        steady_periods = []
+                        start_time = toolhead.get_last_move_time()
+                        for direction in [1, -1] * movements:
+                            position = [mid_x + direction * dX, mid_y + direction * dY, z_height, *extra_axes]
+                            toolhead.move(position, curr_speed)
+                            end_time = toolhead.get_last_move_time()
+                            steady_periods.append(_get_steady_period(start_time, end_time, distance, curr_speed))
+                            start_time = end_time
+                        if any(end - start < MIN_STEADY_TIME for start, end in steady_periods):
+                            raise gcmd.error(TOO_SHORT_ERROR.format(curr_speed))
+                        details['steady_periods'] = steady_periods
 
                     toolhead.dwell(0.3)
                     toolhead.wait_moves()

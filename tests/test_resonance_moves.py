@@ -7,10 +7,12 @@ from shaketune.helpers.resonance_test import ResonanceTestManager, SweepingVibra
 
 START_POSITION = [100.0, 110.0, 20.0, 3.0, 7.0, -2.0]  # X, Y, Z, E and two extra G-code axes
 MAX_ACCEL = 5000.0
+SEQUENCE_START = 100.0
 
 
 class FakeToolhead:
-    def __init__(self):
+    def __init__(self, first_segment_time):
+        self.first_segment_time = first_segment_time
         self.reactor = SimpleNamespace(monotonic=lambda: 0.0, pause=lambda waketime: waketime)
         self.position = list(START_POSITION)
         self.accel = None
@@ -27,6 +29,13 @@ class FakeToolhead:
 
     def limit_next_junction_speed(self, speed):
         self._junction_speed = speed
+
+    def get_last_move_time(self):
+        return SEQUENCE_START + self.execution_time()
+
+    # The host calls it with the end time of the last queued move
+    def register_lookahead_callback(self, callback):
+        callback(SEQUENCE_START + self.first_segment_time)
 
     def dwell(self, delay):
         self.dwell_time += delay
@@ -56,9 +65,12 @@ class FakeToolhead:
 
 
 def run_sequence(sequence):
-    toolhead = FakeToolhead()
+    toolhead = FakeToolhead(sequence[0][0])
     compat = SimpleNamespace(set_toolhead_acceleration=toolhead.set_acceleration, can_limit_junction_speed=lambda: True)
-    ResonanceTestManager(toolhead, None, None, compat)._queue_moves((1, 0, 0), sequence, MAX_ACCEL)
+    manager = ResonanceTestManager(toolhead, None, None, compat)
+    start_time, end_time = manager._queue_moves((1, 0, 0), sequence, MAX_ACCEL)
+    assert start_time == pytest.approx(SEQUENCE_START)
+    assert end_time == pytest.approx(SEQUENCE_START + sequence[-1][0])
     return toolhead
 
 

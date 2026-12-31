@@ -203,8 +203,8 @@ class VibrationsPlotter(PlotterStrategy):
                     linewidth=1.5,
                 )
                 ax.fill_between(
-                    angles_radians[start:end],
-                    all_angles_energy[start:end],
+                    angles_radians[start : end + 1],
+                    all_angles_energy[start : end + 1],
                     all_angles_energy.max() * 1.05,
                     color='green',
                     alpha=0.2,
@@ -303,9 +303,9 @@ class VibrationsPlotter(PlotterStrategy):
         if good_speeds is not None:
             for idx, (start, end, _) in enumerate(good_speeds):
                 ax_2.fill_between(
-                    all_speeds[start:end],
+                    all_speeds[start : end + 1],
                     -(vibration_metric.max() * 0.025),
-                    vibration_metric[start:end],
+                    vibration_metric[start : end + 1],
                     color='green',
                     alpha=0.2,
                     label=f'Zone {idx + 1}: {all_speeds[start]:.1f} to {all_speeds[end]:.1f} mm/s',

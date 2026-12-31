@@ -6,11 +6,17 @@
 # File: compat.py
 # Description: Handles compatibility with different versions of Klipper using feature-based detection.
 
+import sys
 from collections import namedtuple
 
 ResTesterConfig = namedtuple(
     'ResTesterConfig', ['default_min_freq', 'default_max_freq', 'default_accel_per_hz', 'test_points']
 )
+
+
+# Kalico gives its name in the module of its printer object, but Klipper does not
+def get_host_name(printer) -> str:
+    return getattr(sys.modules[type(printer).__module__], 'APP_NAME', 'Klipper')
 
 
 class KlipperCompatibility:

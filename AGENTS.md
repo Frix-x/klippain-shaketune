@@ -32,7 +32,8 @@ shaketune/
     recorder.py           streams accelerometer samples from the host to the worker
     worker_protocol.py    messages sent by the host to the worker
     stdata.py             .stdata and CSV files
-    printer_state.py      changes motion settings during a test and restores them
+    lost_samples.py       repairs the measurements with missing samples, rejects the ones of a stuck accelerometer
+    printer_state.py      describes the printer, changes its motion settings during a test and restores them
     resonance_test.py     vibration sequences and their execution
     compat.py             differences between host versions
     motors_config_parser.py  TMC driver settings
@@ -66,7 +67,7 @@ Host process                                    Worker process (one per graph)
 
 The worker is a new Python process, not a fork, so it shares neither memory nor open files with the host. It imports NumPy and Matplotlib only after the recording, and runs at the lowest priority. When its input closes before the end of the recording, the host is gone: it deletes its temporary file and exits.
 
-A `.stdata` file is a Zstandard-compressed text file with one JSON object per line: `{"name": ..., "samples": [[time, x, y, z], ...]}`. Measurement names carry information that computations parse, such as the axis, belt, angle or speed.
+A `.stdata` file is a Zstandard-compressed text file with one JSON object per line: `{"name": ..., "samples": [[time, x, y, z], ...]}`. Measurement names carry information that computations parse, such as the axis, belt, angle or speed. Optional fields describe how the measurement was made: `"sensor"`, `"printer"`, `"test"` (the parameters needed to compute its movements again), and `"steady_periods"` (the start and end times of the constant speed phases of a vibrations measurement). Commands add them to the dictionary given by `recorder.record()`.
 
 ## Rules that matter
 

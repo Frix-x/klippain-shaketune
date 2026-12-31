@@ -27,11 +27,45 @@ def test_measurements_written_in_chunks_are_read_back(tmp_path):
     assert list(tmp_path.iterdir()) == [file]
 
 
+def test_details_only_belong_to_their_measurement(tmp_path):
+    file = tmp_path / 'test.stdata'
+    with StdataWriter(file) as writer:
+        for name in ('first', 'second'):
+            writer.start_measurement(name)
+            if name == 'first':
+                writer.add_details({'steady_periods': [[1.5, 2.5], [3.5, 4.5]]})
+                writer.add_details({'sensor': {'name': 'adxl345 "hotend"', 'rate': 3200}})
+            writer.add_samples(array('d', SAMPLES.ravel()))
+        writer.commit()
+    first, second = load_measurements([file])
+    assert first['steady_periods'] == [[1.5, 2.5], [3.5, 4.5]]
+    assert first['sensor'] == {'name': 'adxl345 "hotend"', 'rate': 3200}
+    np.testing.assert_array_equal(first['samples'], SAMPLES)
+    assert second.keys() == {'name', 'samples'}
+
+
 def test_uncommitted_file_is_deleted(tmp_path):
     with StdataWriter(tmp_path / 'test.stdata') as writer:
         writer.start_measurement('first')
         writer.add_samples(array('d', SAMPLES.ravel()))
     assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize('damage', ['cut', 'cut_in_a_measurement', 'corrupted', 'not_compressed'])
+def test_damaged_file_is_rejected(tmp_path, damage):
+    samples = np.random.default_rng(0).random((20000, 4)).tolist()
+    content = ZstdCompressor(level=1).compress(f'{json.dumps({"name": "belt_A", "samples": samples})}\n'.encode())
+    middle = len(content) // 2
+    damaged = {
+        'cut': content[:20],
+        'cut_in_a_measurement': content[:middle],
+        'corrupted': content[:middle] + bytes(500) + content[middle + 500 :],
+        'not_compressed': b'not a recording' * 10,
+    }
+    file = tmp_path / 'damaged.stdata'
+    file.write_bytes(damaged[damage])
+    with pytest.raises(ValueError, match='incomplete'):
+        load_measurements([file])
 
 
 def test_files_from_previous_versions_are_readable(tmp_path):
