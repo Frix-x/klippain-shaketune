@@ -36,6 +36,20 @@ def test_curve_without_any_peak():
     assert (freqs**2)[peaks].size == peak_freqs.size == 0
 
 
+def test_psd_window_overestimates_a_narrow_damping_ratio():
+    damping = 0.01
+    frequency = 60.0
+    time = np.arange(SAMPLE_RATE * 4) / SAMPLE_RATE
+    omega = 2 * np.pi * frequency
+    ring = np.exp(-damping * omega * time) * np.sin(omega * np.sqrt(1 - damping**2) * time)
+    data = np.column_stack([time, ring, np.zeros_like(time), np.zeros_like(time)])
+    pdata, _, freqs = compute_spectrogram(data)
+    _, zeta, _, _ = compute_mechanical_parameters(pdata.sum(axis=1), freqs)
+    # The Kaiser window is wider than this peak, so peak / sqrt(2) still estimates high.
+    assert zeta == pytest.approx(0.01827, abs=0.00005)
+    assert zeta > damping
+
+
 def test_mechanical_parameters_of_a_flat_signal_have_no_damping_ratio():
     freqs = np.linspace(0, 200, 401)
     _, zeta, _, _ = compute_mechanical_parameters(np.ones_like(freqs), freqs)
