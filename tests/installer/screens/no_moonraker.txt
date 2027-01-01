@@ -1,0 +1,8 @@
+Shake&Tune installer. Looking at this machine...
+
+Moonraker was not found, or it does not answer.
+This program looks for ~/printer_data/comms/moonraker.sock.
+Start Moonraker, or update it if it is older than 2023, then run this again.
+If the data folder of your printer has another name, give it after the command.
+
+Nothing was changed.

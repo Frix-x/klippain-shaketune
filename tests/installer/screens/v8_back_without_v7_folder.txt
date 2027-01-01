@@ -1,0 +1,7 @@
+Shake&Tune installer. Looking at this machine...
+
+The folder of version 7 is no longer on this machine. Install version 7 again first:
+    wget -O - https://raw.githubusercontent.com/Frix-x/klippain-shaketune/main/install.sh | bash
+Then run this again.
+
+Nothing was changed.

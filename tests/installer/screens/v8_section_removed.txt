@@ -1,0 +1,11 @@
+Shake&Tune installer. Looking at this machine...
+
+Found on this machine:
+  Printer      ~/printer_data
+  Klipper      ~/klipper
+  Moonraker    v0.9.3-0-g1234567
+  Shake&Tune   version 8.0.0, in ~/shaketune (branch "stable")
+
+This will be done:
+  1. Remove the link ~/klipper/klippy/extras/shaketune
+If a step fails, everything is put back as it was.

@@ -1,0 +1,6 @@
+Shake&Tune installer. Looking at this machine...
+
+[gcode_macro AXES_SHAPER_CALIBRATION] of your configuration replaces a command of version 7, with "rename_existing".
+Klipper would not start without this command. Remove this macro or change it, then run this again.
+
+Nothing was changed.

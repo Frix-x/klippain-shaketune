@@ -1,0 +1,51 @@
+Shake&Tune installer. Looking at this machine...
+
+Found on this machine:
+  Printer      ~/printer_data
+  Klipper      ~/klipper
+  Moonraker    v0.9.3-0-g1234567
+  Shake&Tune   version 7.1.0, in ~/klippain_shaketune
+
+What changes with version 8:
+  - Every test is started from a web page, which also shows the results.
+  - The console commands of version 7 no longer exist, and no image is made.
+  - Your old results stay where they are. Your printer.cfg is not changed,
+    and ~/klippain_shaketune is not touched.
+  To come back to version 7, at any time:
+      python3 ~/shaketune/install.py --back-to-v7
+
+These parts of your configuration call a command of version 7. With version 8 they will
+fail with "Unknown command" when they run, until you change them:
+  [gcode_macro CHECK_BELTS]
+
+This will be done:
+  1. Copy the files that are edited into ~/.shaketune-install
+  2. Download Shake&Tune 8 (branch "stable") into ~/shaketune, and check it
+  3. Link ~/moonraker/moonraker/components/shaketune
+       to ~/shaketune/moonraker_component/shaketune
+  4. Edit ~/printer_data/config/moonraker.conf
+       Turn off the updates of version 7, with "#~ " in front of these lines:
+           [update_manager Klippain-ShakeTune]
+           type: git_repo
+           origin: https://github.com/Frix-x/klippain-shaketune.git
+           path: ~/klippain_shaketune
+           virtualenv: ~/klippy-env
+           requirements: requirements.txt
+           system_dependencies: system-dependencies.json
+           primary_branch: main
+           managed_services: klipper
+       Add these lines at the end:
+           # Shake&Tune 8. Its installer wrote these lines, and its option --remove takes them away.
+           [update_manager shaketune]
+           type: git_repo
+           origin: https://github.com/Frix-x/klippain-shaketune.git
+           path: ~/shaketune
+           primary_branch: stable
+           managed_services: moonraker
+
+           [shaketune]
+  5. Restart Moonraker
+  6. Link ~/klipper/klippy/extras/shaketune
+       to ~/shaketune/klipper_stub  (now: ~/klippain_shaketune/shaketune)
+  7. Restart Klipper (its heaters are turned off)
+If a step fails, everything is put back as it was.

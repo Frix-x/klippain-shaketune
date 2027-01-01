@@ -1,0 +1,6 @@
+Shake&Tune installer. Looking at this machine...
+
+Shake&Tune 8 has no program for the processor of this machine (mips).
+Keep version 7 here: it still gets corrections.
+
+Nothing was changed.

@@ -23,7 +23,13 @@ core/                     Rust workspace
   crates/cli/             the program `shaketune`
   crates/wasm/            the JavaScript interface
 docs/                     user documentation; docs/issues/<id>.md, one page per detector
+install.py                the installer: detect() reads, plan() gives the steps as data, apply() runs them with a journal
+klipper_stub/             module of the hosts that only accepts the [shaketune] section of version 7
 tests/host/               G-code in the real planners of the hosts: conftest.py (run_gcode), moves_recorder.py (host module)
+                          test_stub.py loads klipper_stub in a copy of the host
+tests/installer/          conftest.py builds a printer in a temporary home; stand_in/ plays Moonraker and the host
+  screens/                what the installer shows in each case, compared by the tests
+  data/component/         a Moonraker component with only what the installer expects from the real one
 tests/tools/              tests of the scripts of tools/
 tools/
   dist.py  notices.py     build dist/: programs, WebAssembly, manifest.json, THIRD-PARTY.md
@@ -36,7 +42,7 @@ tools/
 
 ## Rules that matter
 
-- **Nothing of ours runs inside the host.** No plugin, no macro. The host is driven by G-code and its API socket.
+- **Nothing of ours runs inside the host.** No plugin, no macro. The host is driven by G-code and its API socket. `klipper_stub/` is loaded by the host of a printer that had version 7, and does nothing there.
 - **The core has no access to files, network or clock**, and holds no sentence. A result is numbers and identifiers. A threshold or a zone shown on a graph is a field of the result.
 - **The programs must only change when `core/` changes.** No version of Shake&Tune in them, and no file from outside `core/` included in them. `version` in `core/Cargo.toml` is the version of the core: increase it when the core computes, reads or writes something else.
 - **Same results as version 7.1.** `tests/equality.rs` compares with the references. Do not change a number of the analysis without saying it in the title of the pull request.
@@ -45,6 +51,9 @@ tools/
 - **A file can come from anyone.** `recording/mod.rs` has the limits of what is read. A recording whose end is missing gets the `truncated` warning.
 - **Support both hosts**, in the versions listed in `.github/workflows/checks.yml`. Detect features, not version numbers.
 - **A dependency needs a reason.** The tools only use the standard library of Python.
+- **The installer runs on machines that nobody sees.** One file, standard library only, Python 3.8, never root. It changes nothing before its question, and every change is written in the journal before it is made, with an undo that can run twice. A new step needs its undo, a failure test and a kill test. Its texts are for people who do not know git: short, calm, and they say how to go back.
+- **The stub must never stop a host from starting.** It reads every option, whatever its name, and nothing can leave its callbacks. It must not contain the word that makes Kalico import a module at start (`COMPONENT_HOOK` in its `printer.py`).
+- **Never run the installer on a real home folder** to try something: the tests build a temporary one.
 - **Workflows**: actions are pinned by commit, a job only gets the permissions that it needs, and the logic is in `tools/`, with its tests.
 
 ## Commands
@@ -61,6 +70,7 @@ cargo run --release -p shaketune-cli -- analyze '{"kind": "input_shaper"}' recor
 ```bash
 ruff check && ruff format --check        # the Python files
 pytest tests/tools
+pytest tests/installer                   # add --write-screens after a wanted change of a text, and read the diff
 python3 tools/check_links.py
 python3 tools/dist.py --version test     # builds dist/, as the workflows do; needs rustup
 ```
@@ -76,6 +86,8 @@ SHAKETUNE_HOST_DIR=/tmp/klipper pytest tests/host
 
 They do not reproduce real timing. What moves a printer must also be tried on a printer, by the maintainer.
 
+The installer is also tested with the real Moonraker, when its checkout is given and the Python has its requirements: `SHAKETUNE_MOONRAKER_DIR=/tmp/moonraker pytest tests/installer/test_moonraker.py`. The restart of the services needs systemd: it is only proven on a printer.
+
 References of the core, after a change of a host: `pip install -r <(python3 tools/v7.py)`, then `python3 tools/references.py klipper ~/klipper`, and the same with `kalico ~/kalico`. `python3 tools/compare.py klipper ~/klipper recording.stdata` shows the values of version 7.1 and of the program side by side; it needs `cargo build --release -p shaketune-cli`.
 
 ## Adding or changing things
@@ -84,6 +96,7 @@ References of the core, after a change of a host: `pip install -r <(python3 tool
 - **A new detector:** a file in `findings/`, a line in `DETECTORS`, and its page `docs/issues/<id>.md`. A test checks that the page exists.
 - **A new crate:** it must pass `cargo deny check`, and its licence goes to `THIRD-PARTY.md` by itself.
 - **A new built file:** `tools/dist.py`. Every file of `dist/` is in `manifest.json` with its SHA-256.
+- **A new step of the installer:** its action in `ACTIONS`, its undo in `undo()`, its sentence in `describe_step()`. The tests that fail and kill at each step find it by themselves; update their lists of steps.
 
 ## Conventions
 

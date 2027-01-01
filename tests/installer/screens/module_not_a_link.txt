@@ -1,0 +1,5 @@
+Shake&Tune installer. Looking at this machine...
+
+~/klipper/klippy/extras/shaketune is not a link: this program did not put it there, and does not replace it.
+
+Nothing was changed.

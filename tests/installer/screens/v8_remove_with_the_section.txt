@@ -1,0 +1,7 @@
+Shake&Tune installer. Looking at this machine...
+
+Your configuration still has the [shaketune] section of version 7, and Klipper does not start
+when nothing answers to a section. Remove this section and restart Klipper, then run this again.
+Or use --back-to-v7 to get version 7 back.
+
+Nothing was changed.

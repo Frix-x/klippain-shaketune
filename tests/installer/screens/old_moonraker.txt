@@ -1,0 +1,5 @@
+Shake&Tune installer. Looking at this machine...
+
+Moonraker v0.8.0-368-g1234567 is too old: Shake&Tune 8 needs Moonraker 0.9.0 or newer. Update it first.
+
+Nothing was changed.

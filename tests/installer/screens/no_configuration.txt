@@ -1,0 +1,6 @@
+Shake&Tune installer. Looking at this machine...
+
+Klipper is not ready (no answer).
+Turn the printer on and correct its errors, then run this again.
+
+Nothing was changed.

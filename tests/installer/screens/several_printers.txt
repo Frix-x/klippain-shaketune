@@ -1,0 +1,7 @@
+Shake&Tune installer. Looking at this machine...
+
+This machine has several printers. Run this once for each of them, with its folder after the command:
+    ~/printer_2_data
+    ~/printer_data
+
+Nothing was changed.

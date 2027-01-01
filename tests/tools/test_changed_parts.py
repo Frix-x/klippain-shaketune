@@ -18,8 +18,15 @@ def test_the_core_is_checked_with_the_pages_of_its_detectors():
 
 def test_the_files_that_decide_a_build_need_the_build():
     assert changed('core/Cargo.lock') == {'core', 'dist', 'dependencies'}
-    assert changed('tools/dist.py') == {'tools', 'dist'}
+    assert changed('tools/dist.py') == {'tools', 'dist', 'installer'}
     assert changed('core/crates/core/tests/references/cases.json') == {'core', 'references'}
+
+
+def test_the_installer_is_checked_with_the_module_that_it_links_in_the_hosts():
+    assert changed('install.py') == {'installer', 'tools'}
+    assert changed('tests/installer/screens/v7.txt') == {'installer'}
+    assert changed('klipper_stub/shaketune.py') == {'installer', 'host', 'tools'}
+    assert changed('tests/host/test_stub.py') == {'host', 'tools'}
 
 
 def test_a_change_of_the_checks_needs_all_of_them():

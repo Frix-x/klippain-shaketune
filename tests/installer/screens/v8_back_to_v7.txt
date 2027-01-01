@@ -1,0 +1,38 @@
+Shake&Tune installer. Looking at this machine...
+
+Found on this machine:
+  Printer      ~/printer_data
+  Klipper      ~/klipper
+  Moonraker    v0.9.3-0-g1234567
+  Shake&Tune   version 8.0.0, in ~/shaketune (branch "stable")
+
+This will be done:
+  1. Copy the files that are edited into ~/.shaketune-install
+  2. Edit ~/printer_data/config/moonraker.conf
+       Remove these lines of Shake&Tune 8:
+           # Shake&Tune 8. Its installer wrote these lines, and its option --remove takes them away.
+           [update_manager shaketune]
+           type: git_repo
+           origin: https://github.com/Frix-x/klippain-shaketune.git
+           path: ~/shaketune
+           primary_branch: stable
+           managed_services: moonraker
+
+           [shaketune]
+       Turn on the updates of version 7, without "#~ " in front of these lines:
+           #~ [update_manager Klippain-ShakeTune]
+           #~ type: git_repo
+           #~ origin: https://github.com/Frix-x/klippain-shaketune.git
+           #~ path: ~/klippain_shaketune
+           #~ virtualenv: ~/klippy-env
+           #~ requirements: requirements.txt
+           #~ system_dependencies: system-dependencies.json
+           #~ primary_branch: main
+           #~ managed_services: klipper
+  3. Remove the link ~/moonraker/moonraker/components/shaketune
+  4. Restart Moonraker
+  5. Link ~/klipper/klippy/extras/shaketune
+       to ~/klippain_shaketune/shaketune  (now: ~/shaketune/klipper_stub)
+  6. Restart Klipper (its heaters are turned off)
+  7. Delete ~/shaketune
+If a step fails, everything is put back as it was.

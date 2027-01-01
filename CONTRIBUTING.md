@@ -2,7 +2,7 @@
 
 Thank you for helping. This page says what to install, where things live, and what to touch for the usual changes. How the parts fit together is in [ARCHITECTURE.md](./ARCHITECTURE.md).
 
-Version 8 is being built: the page, the tests on the printer and the installer are not here yet. This page only describes what can be changed today. For version 7, see the `main` branch.
+Version 8 is being built: the page and the tests on the printer are not here yet. This page only describes what can be changed today. For version 7, see the `main` branch.
 
 ## What you need
 
@@ -12,6 +12,7 @@ Version 8 is being built: the page, the tests on the printer and the installer a
 | An analysis, a limit, a finding, a shaper | [Rust](https://rustup.rs), with `rustup` | In `core/`: `cargo test --workspace`, `./check_layers.sh` |
 | G-code in the real planners | Also a checkout of Klipper or Kalico | See "Host tests" below |
 | A script of `tools/` | Python 3.12 or newer, `ruff`, `pytest` | `ruff check`, `ruff format`, `pytest tests/tools` |
+| The installer, or the module for the printers that had version 7 | Python 3.8 or newer, `git`, `ruff`, `pytest` | `pytest tests/installer`; see "Installer tests" below |
 
 `rustup` installs the version of Rust that `core/rust-toolchain.toml` names. You never need a printer to open a pull request. Say in it what you could not test.
 
@@ -20,7 +21,10 @@ Version 8 is being built: the page, the tests on the printer and the installer a
 ```
 core/           every computation and every limit (crates/core), the program (crates/cli), the browser side (crates/wasm)
 docs/           what users read
-tests/host/     G-code in the real planners of Klipper and Kalico
+install.py      the installer
+klipper_stub/   the module that accepts the [shaketune] section of version 7, and does nothing else
+tests/host/     G-code in the real planners of Klipper and Kalico, and the stub loaded by them
+tests/installer/  the installer on printers built in temporary home folders
 tests/tools/    tests of the scripts
 tools/          scripts: built files, references of the core, checks
 ```
@@ -69,6 +73,7 @@ A file in `core/crates/core/src/analyses/` with its parameters, its data and `co
 | `core/` | Known answers, equality with version 7.1, format of the results, cut and hostile files | 2 minutes |
 | `tests/host/` | G-code in the real planners of Klipper and Kalico, no hardware | seconds |
 | `tests/tools/` | The scripts of `tools/` | seconds |
+| `tests/installer/` | Every way forward and back on a complete printer in a temporary home; a failure and a kill at each step | 2 minutes |
 
 ### Host tests
 
@@ -82,6 +87,22 @@ SHAKETUNE_HOST_DIR=/tmp/klipper pytest tests/host
 ```
 
 The `run_gcode` fixture runs G-code lines in the host and returns the moves that its planner made. These tests do not reproduce real timing.
+
+### Installer tests
+
+`pytest tests/installer` needs nothing but git. Each test builds a printer in a temporary home folder: the files of Klipper, Moonraker and version 7, real git repositories, and a stand-in that answers as Moonraker and the host do. Your own home folder is never used, and no test uses the network.
+
+- `screens/` has what the installer shows in each case. When you change a text, run `pytest tests/installer --write-screens` and read the difference as a user would.
+- A step fails, or the installer is killed, at each point of an installation; the home folder must then be equal, file by file, to the one before.
+- `test_moonraker.py` runs with the real Moonraker when you give its checkout, from a Python that has its requirements:
+
+```bash
+git clone https://github.com/Arksine/moonraker /tmp/moonraker
+pip install -r /tmp/moonraker/scripts/moonraker-requirements.txt pytest
+SHAKETUNE_MOONRAKER_DIR=/tmp/moonraker pytest tests/installer/test_moonraker.py
+```
+
+Never try the installer on your own printer's home folder by hand while you change it. On a real printer, the maintainer tries it before a release.
 
 ### References of the core
 

@@ -24,6 +24,7 @@ jobs:
     outputs:
       core: ${{ steps.parts.outputs.core }}
       host: ${{ steps.parts.outputs.host }}
+      installer: ${{ steps.parts.outputs.installer }}
       tools: ${{ steps.parts.outputs.tools }}
       documents: ${{ steps.parts.outputs.documents }}
       references: ${{ steps.parts.outputs.references }}
@@ -98,6 +99,42 @@ jobs:
       - run: pytest tests/host
         env:
           SHAKETUNE_HOST_DIR: ${{ github.workspace }}/host
+
+  # The oldest Python of the printers with the stand-in for Moonraker, then the real Moonraker, oldest and newest
+  installer:
+    name: Installer (Python ${{ matrix.python }}${{ matrix.moonraker && format(', Moonraker {0}', matrix.moonraker) }})
+    needs: changes
+    if: needs.changes.outputs.installer == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { python: '3.8' }
+          - { python: '3.11', moonraker: v0.9.0 }
+          - { python: '3.13', moonraker: master }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: matrix.moonraker
+        with:
+          repository: Arksine/moonraker
+          ref: ${{ matrix.moonraker }}
+          path: moonraker
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install pytest
+      - if: matrix.moonraker
+        run: |
+          sudo apt-get update && sudo apt-get install -y libsodium-dev
+          pip install -r moonraker/scripts/moonraker-requirements.txt
+          echo "SHAKETUNE_MOONRAKER_DIR=$GITHUB_WORKSPACE/moonraker" >> "$GITHUB_ENV"
+      - run: pytest tests/installer
 
   tools:
     name: Tools
@@ -192,7 +229,7 @@ jobs:
   # The only check that a branch protection rule has to require
   done:
     name: All checks
-    needs: [changes, core, host, tools, documents, references, dist, dependencies]
+    needs: [changes, core, host, installer, tools, documents, references, dist, dependencies]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 1

@@ -1,0 +1,9 @@
+Shake&Tune installer. Looking at this machine...
+
+Found on this machine:
+  Printer      ~/printer_data
+  Klipper      ~/klipper
+  Moonraker    v0.9.3-0-g1234567
+  Shake&Tune   version 7.1.0, in ~/klippain_shaketune
+
+Nothing to do: everything is already as asked.

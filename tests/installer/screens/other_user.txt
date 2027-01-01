@@ -1,0 +1,5 @@
+Shake&Tune installer. Looking at this machine...
+
+Moonraker runs as another user of this machine. Run this as that user.
+
+Nothing was changed.
