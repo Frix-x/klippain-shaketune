@@ -7,10 +7,10 @@ The test stopped before the end of the peak. The real resonance may be higher th
 
 ## Likely causes
 - A light and stiff printer, whose resonance is higher than the default range of the test.
-- A test made with a low `FREQ_END`.
+- A test that stops at a low frequency.
 
 ## Check first
-Run the test again with a higher `FREQ_END`.
+Run the test again up to a higher frequency.
 
 ## Confirm
 The new graph must show the complete peak, with the curve going down on both sides.

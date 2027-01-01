@@ -226,7 +226,7 @@ dependencies = [
 
 [[package]]
 name = "shaketune-cli"
-version = "8.0.0-dev"
+version = "0.1.0"
 dependencies = [
  "miniz_oxide",
  "ruzstd",
@@ -237,7 +237,7 @@ dependencies = [
 
 [[package]]
 name = "shaketune-core"
-version = "8.0.0-dev"
+version = "0.1.0"
 dependencies = [
  "miniz_oxide",
  "realfft",
@@ -248,7 +248,7 @@ dependencies = [
 
 [[package]]
 name = "shaketune-wasm"
-version = "8.0.0-dev"
+version = "0.1.0"
 dependencies = [
  "js-sys",
  "serde_json",

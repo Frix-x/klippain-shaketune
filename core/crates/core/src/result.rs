@@ -15,7 +15,7 @@ use crate::recording::{Context, FORMAT, Quality, Recording, Warning};
 /// To increase when a field is removed or changes its meaning. Adding a field does not change it
 pub const SCHEMA: u32 = 1;
 
-/// What this version reads and writes, for a plugin or a page that was not released with it
+/// What this version reads and writes, for a page that was not released with it
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 pub struct Version {
     pub core_version: &'static str,
@@ -71,7 +71,7 @@ pub fn analyze(content: impl Read, parameters: Parameters) -> Result<Report, Err
 }
 
 /// Same as [`analyze`], with the parameters as they are given to the program and to the page. A parameter that this
-/// version does not know is ignored and named in the result, so that a newer plugin still gets its result
+/// version does not know is ignored and named in the result, so that a newer page still gets its result
 pub fn analyze_json(content: impl Read, parameters: &str) -> Result<Report, Error> {
     let invalid = |error: serde_json::Error| Error::InvalidParameter(error.to_string());
     let given: Value = serde_json::from_str(parameters).map_err(invalid)?;

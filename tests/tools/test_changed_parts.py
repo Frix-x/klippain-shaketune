@@ -1,0 +1,29 @@
+from changed_parts import find_parts
+
+
+def changed(*files):
+    return {part for part, is_changed in find_parts(files).items() if is_changed}
+
+
+def test_a_text_only_needs_the_check_of_the_documents():
+    assert changed('README.md', 'docs/is_tuning_generalities.md', 'docs/images/generalities/ghosting.png') == {
+        'documents'
+    }
+
+
+def test_the_core_is_checked_with_the_pages_of_its_detectors():
+    assert changed('core/crates/core/src/dsp/welch.rs') == {'core'}
+    assert changed('docs/issues/resonance_at_range_end.md') == {'core', 'documents'}
+
+
+def test_the_files_that_decide_a_build_need_the_build():
+    assert changed('core/Cargo.lock') == {'core', 'dist', 'dependencies'}
+    assert changed('tools/dist.py') == {'tools', 'dist'}
+    assert changed('core/crates/core/tests/references/cases.json') == {'core', 'references'}
+
+
+def test_a_change_of_the_checks_needs_all_of_them():
+    everything = set(find_parts(None))
+    assert changed('.github/workflows/checks.yml') == everything
+    assert changed('tools/changed_parts.py') == everything
+    assert changed() == set()

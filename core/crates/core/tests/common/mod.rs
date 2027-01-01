@@ -1,4 +1,4 @@
-//! Creates the same synthetic recordings as `references/generate.py`
+//! Creates the same synthetic recordings as `tools/references.py`
 #![allow(dead_code)] // each test file only uses a part of it
 
 use std::f64::consts::TAU;

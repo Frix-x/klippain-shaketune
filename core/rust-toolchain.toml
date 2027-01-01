@@ -1,0 +1,5 @@
+# One version for everybody, so that the same sources give the same programs
+[toolchain]
+channel = "1.98.0"
+profile = "minimal"
+components = ["clippy", "rustfmt"]

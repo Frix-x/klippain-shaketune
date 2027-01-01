@@ -1,5 +1,5 @@
-//! Automatic detection. One file per detector, and one line for it in `DETECTORS`. A detector cannot be compiled
-//! without its page of documentation, which also has the sentence shown to the user.
+//! Automatic detection. One file per detector, and one line for it in `DETECTORS`. The page `docs/issues/<id>.md` of a
+//! detector has the sentence shown to the user: a finding only has the values of this sentence.
 
 mod resonance_at_range_end;
 
@@ -15,8 +15,6 @@ pub static DETECTORS: &[&Detector] = &[&resonance_at_range_end::DETECTOR];
 #[derive(Debug)]
 pub struct Detector {
     pub id: &'static str,
-    /// Content of `docs/issues/<id>.md`
-    pub doc: &'static str,
     pub check: fn(&Input) -> Check,
 }
 
@@ -58,7 +56,7 @@ pub struct Finding {
     pub id: &'static str,
     pub severity: Severity,
     pub confidence: Confidence,
-    /// Values of the sentence of its documentation
+    /// Values of the `summary:` line of its page
     pub values: BTreeMap<&'static str, f64>,
     pub marks: Vec<Mark>,
 }
@@ -83,40 +81,4 @@ pub fn run(input: &Input) -> (Vec<Finding>, Vec<&'static str>) {
         checks_run.push(detector.id);
     }
     (findings, checks_run)
-}
-
-impl Finding {
-    /// The `summary:` line of its documentation, with its values. "{freq:.1}" is the value "freq" with one decimal
-    pub fn sentence(&self) -> String {
-        let detector = DETECTORS.iter().find(|detector| detector.id == self.id);
-        let summary = detector.and_then(|detector| detector.doc.lines().find_map(|line| line.strip_prefix("summary:")));
-        let mut sentence = String::new();
-        for (index, part) in summary.unwrap_or(self.id).trim().split('{').enumerate() {
-            match part.split_once('}') {
-                Some((field, text)) if index > 0 => sentence.push_str(&(self.format_value(field) + text)),
-                _ => sentence.push_str(part),
-            }
-        }
-        sentence
-    }
-
-    fn format_value(&self, field: &str) -> String {
-        let (name, decimals) = field.split_once(":.").unwrap_or((field, "0"));
-        let value = self.values.get(name).copied().unwrap_or(f64::NAN);
-        format!("{value:.*}", decimals.parse().unwrap_or(0))
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn every_detector_is_documented() {
-        for detector in DETECTORS {
-            for text in ["title:", "summary:", "## What it means", "## Likely causes", "## Check first", "## Confirm"] {
-                assert!(detector.doc.lines().any(|line| line.starts_with(text)), "{}: no \"{text}\"", detector.id);
-            }
-        }
-    }
 }

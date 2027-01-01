@@ -1,0 +1,201 @@
+name: Checks
+on:
+  pull_request:
+  push:
+    branches: [next]
+  schedule:
+    - cron: '0 5 * * 1' # Weekly, to see what the new versions of Klipper, Kalico and the crates change
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # A pull request only runs the checks of the parts that it changes. Everything else runs all of them
+  changes:
+    name: Changed parts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    outputs:
+      core: ${{ steps.parts.outputs.core }}
+      host: ${{ steps.parts.outputs.host }}
+      tools: ${{ steps.parts.outputs.tools }}
+      documents: ${{ steps.parts.outputs.documents }}
+      references: ${{ steps.parts.outputs.references }}
+      dist: ${{ steps.parts.outputs.dist }}
+      dependencies: ${{ steps.parts.outputs.dependencies }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: parts
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: python3 tools/changed_parts.py $BASE $HEAD | tee -a "$GITHUB_OUTPUT"
+
+  core:
+    name: Core
+    needs: changes
+    if: needs.changes.outputs.core == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: core
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install --no-self-update
+      - run: ./check_layers.sh
+      - run: cargo fmt --all --check
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - run: cargo test --locked --workspace
+      - name: Check that the core compiles for the page and for the printers
+        run: |
+          printers="aarch64-unknown-linux-musl armv7-unknown-linux-musleabihf x86_64-unknown-linux-musl"
+          rustup target add wasm32-unknown-unknown $printers
+          cargo check --locked --package shaketune-wasm --target wasm32-unknown-unknown
+          for target in $printers; do cargo check --locked --package shaketune-cli --target "$target"; done
+
+  host:
+    name: ${{ matrix.repository }} ${{ matrix.ref }}
+    needs: changes
+    if: needs.changes.outputs.host == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { repository: Klipper3d/klipper, ref: master }
+          - { repository: Klipper3d/klipper, ref: v0.14.0 }
+          - { repository: KalicoCrew/kalico, ref: main }
+          - { repository: KalicoCrew/kalico, ref: v2026.12.00 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ matrix.repository }}
+          ref: ${{ matrix.ref }}
+          path: host
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - run: sudo apt-get update && sudo apt-get install -y build-essential libffi-dev
+      - run: pip install -r host/scripts/klippy-requirements.txt pytest
+      - run: tests/host/setup_host.sh host
+      - run: pytest tests/host
+        env:
+          SHAKETUNE_HOST_DIR: ${{ github.workspace }}/host
+
+  tools:
+    name: Tools
+    needs: changes
+    if: needs.changes.outputs.tools == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - run: pip install ruff==0.17.8 pytest
+      - run: ruff check
+      - run: ruff format --check
+      - run: pytest tests/tools
+
+  documents:
+    name: Documents
+    needs: changes
+    if: needs.changes.outputs.documents == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 tools/check_links.py
+
+  # The references are made again with the newest version of the host, and the core must still be equal to them
+  references:
+    name: Core equal to version 7.1 (${{ matrix.host }})
+    needs: changes
+    if: needs.changes.outputs.references == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { host: klipper, repository: Klipper3d/klipper }
+          - { host: kalico, repository: KalicoCrew/kalico }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ matrix.repository }}
+          path: host
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - run: python3 tools/v7.py > "$RUNNER_TEMP/requirements.txt" && pip install -r "$RUNNER_TEMP/requirements.txt"
+      - run: python3 tools/references.py ${{ matrix.host }} host
+      - run: rustup toolchain install --no-self-update && cargo test --locked --package shaketune-core --test equality
+        working-directory: core
+      - run: cargo build --locked --release --package shaketune-cli
+        working-directory: core
+      - run: python3 tools/compare.py ${{ matrix.host }} host
+
+  dist:
+    name: Built files
+    needs: changes
+    if: needs.changes.outputs.dist == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 tools/dist.py --version check
+
+  dependencies:
+    name: Crates
+    needs: changes
+    if: needs.changes.outputs.dependencies == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+        with:
+          manifest-path: core/Cargo.toml
+
+  # The only check that a branch protection rule has to require
+  done:
+    name: All checks
+    needs: [changes, core, host, tools, documents, references, dist, dependencies]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 1
+    steps:
+      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1

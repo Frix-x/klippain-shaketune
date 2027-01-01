@@ -5,6 +5,7 @@ mod common;
 
 use common::{cases, sweep, write_stream};
 use serde_json::{Value, json};
+use shaketune_core::findings::DETECTORS;
 use shaketune_core::shapers::{KLIPPER, PROBE_DAMPING_RATIO, PROBE_FREQ};
 use shaketune_core::{Report, analyze};
 
@@ -104,10 +105,21 @@ fn a_resonance_at_the_end_of_the_test_is_found() {
     assert_eq!(finding.marks.len(), 1);
     assert_eq!((finding.marks[0].panel, finding.marks[0].to), ("spectrum", 133.0));
     assert!((finding.marks[0].from - 0.95 * 133.0).abs() < 1e-9, "{}", finding.marks[0].from);
-    let sentence = finding.sentence();
-    assert!(sentence.starts_with("The strongest vibration was measured at 1"), "{sentence}");
-    assert!(sentence.ends_with(" Hz, at the end of the tested range (133 Hz)."), "{sentence}");
+    assert_eq!(finding.values.keys().copied().collect::<Vec<_>>(), ["freq", "max_freq"]);
+    assert_eq!(finding.values["max_freq"], 133.0);
 
     let report = analyze_sweep(json!({}), 131.0, parameters);
     assert!(!report.checks_run.contains(&"resonance_at_range_end"), "the tested range is not known");
+}
+
+#[test]
+fn every_detector_has_its_page() {
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../docs/issues");
+    for detector in DETECTORS {
+        let name = format!("{}.md", detector.id);
+        let page = std::fs::read_to_string(folder.join(&name)).unwrap_or_else(|error| panic!("{name}: {error}"));
+        for text in ["title:", "summary:", "## What it means", "## Likely causes", "## Check first", "## Confirm"] {
+            assert!(page.lines().any(|line| line.starts_with(text)), "{name}: no \"{text}\"");
+        }
+    }
 }

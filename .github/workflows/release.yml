@@ -1,0 +1,92 @@
+# Started by hand on `next`: after all the checks, it opens the pull request release/<version>, which is `next` with
+# the built files. Merging it into `beta` or `stable` is the release.
+name: Release
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version, such as 8.0.0 or 8.0.0-beta.1
+        required: true
+        type: string
+      channel:
+        description: Branch that gets the release
+        required: true
+        type: choice
+        options: [beta, stable]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}
+
+env:
+  VERSION: ${{ inputs.version }}
+  CHANNEL: ${{ inputs.channel }}
+
+jobs:
+  checks:
+    if: github.ref == 'refs/heads/next'
+    uses: ./.github/workflows/checks.yml
+    permissions:
+      contents: read
+
+  build:
+    name: Build
+    needs: checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Get the built files of the previous release
+        run: |
+          git fetch --depth 1 origin "$CHANNEL"
+          mkdir "$RUNNER_TEMP/previous"
+          if git cat-file -e FETCH_HEAD:dist 2> /dev/null; then
+            git archive FETCH_HEAD dist | tar -x -C "$RUNNER_TEMP/previous"
+          fi
+      - run: python3 tools/dist.py --version "$VERSION" --reuse "$RUNNER_TEMP/previous/dist"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist
+          if-no-files-found: error
+
+  # The only job that can write: it builds nothing, and adds the files of the build to a new commit
+  pull-request:
+    name: Pull request
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      - run: chmod +x dist/bin/*/shaketune
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            dist/bin/*/shaketune
+            dist/wasm/*
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        run: |
+          git fetch --depth 1 origin "$CHANNEL"
+          commit=$(python3 tools/commit_dist.py dist --message "Release $VERSION" --onto FETCH_HEAD)
+          git push origin "$commit:refs/heads/release/$VERSION"
+          gh pr create --base "$CHANNEL" --head "release/$VERSION" --title "Release $VERSION" \
+            --body "The sources of \`next\` at $GITHUB_SHA, with their built files. Merge it with a merge commit, after a trial of this exact commit on a printer."

@@ -1,0 +1,110 @@
+# Contributing to Shake&Tune
+
+Thank you for helping. This page says what to install, where things live, and what to touch for the usual changes. How the parts fit together is in [ARCHITECTURE.md](./ARCHITECTURE.md).
+
+Version 8 is being built: the page, the tests on the printer and the installer are not here yet. This page only describes what can be changed today. For version 7, see the `main` branch.
+
+## What you need
+
+| You want to change | Install | Run |
+|---|---|---|
+| A text, a documentation page | Nothing. Edit the file on GitHub | The checks run on your pull request |
+| An analysis, a limit, a finding, a shaper | [Rust](https://rustup.rs), with `rustup` | In `core/`: `cargo test --workspace`, `./check_layers.sh` |
+| G-code in the real planners | Also a checkout of Klipper or Kalico | See "Host tests" below |
+| A script of `tools/` | Python 3.12 or newer, `ruff`, `pytest` | `ruff check`, `ruff format`, `pytest tests/tools` |
+
+`rustup` installs the version of Rust that `core/rust-toolchain.toml` names. You never need a printer to open a pull request. Say in it what you could not test.
+
+## Where things live
+
+```
+core/           every computation and every limit (crates/core), the program (crates/cli), the browser side (crates/wasm)
+docs/           what users read
+tests/host/     G-code in the real planners of Klipper and Kalico
+tests/tools/    tests of the scripts
+tools/          scripts: built files, references of the core, checks
+```
+
+Pull requests target `next`. `beta` and `stable` are made by the release; `main` is version 7.
+
+## Rules
+
+1. **Nothing of ours runs inside Klipper.**
+2. **The core decides.** A number that can change a word, a sign, an advice or a stored value lives in the core.
+3. **No sentence in the core.** A finding is an identifier and numbers; its sentence is in `docs/issues/`.
+4. **No version of Shake&Tune in the core**, and no file of `docs/` included in it: the programs must only change when `core/` changes. Increase `version` in `core/Cargo.toml` when you change what the core computes, reads or writes.
+5. **Never remove** the reading of an old file.
+6. **A new dependency needs a reason** in the pull request. The usual answer is no.
+7. **Errors, never panics.** A file from a user can contain anything.
+8. Comments are one line and say what the code does. No history in comments.
+9. Units: Hz, mm, mm/s², seconds.
+
+## How to add things
+
+### A finding (something the analysis flags)
+1. `docs/issues/<id>.md`: `title:`, `summary:` (the sentence shown, with `{values}`), then *What it means*, *Likely causes*, *Check first*, *Confirm*. You can stop here and open the pull request: describing the problem and the rule is already a contribution.
+2. `core/crates/core/src/findings/<id>.rs`: the check. It receives the numbers of the analysis and returns "does not apply", "clear", or the finding: its values, and where to look on a graph.
+3. One line in `DETECTORS`, in `findings/mod.rs`.
+4. A test with a signal that has the problem, and one that does not.
+
+Steps 2 to 4 need Rust; a maintainer can write them from a good step 1 and a recording.
+
+### A value in a result
+1. The field in `core/crates/core/src/analyses/<test>.rs`.
+2. `cargo test` tells you to replace `tests/references/schema.json`. A new field is free; removing one or changing its meaning increases `SCHEMA` in `result.rs`.
+
+### A shaper that a new host version adds or changes
+1. `core/crates/core/src/shapers/<host>.rs`: add the row, or a new set when existing shapers changed.
+2. `python3 tools/references.py <host> <host folder>` makes the references again from the real host code. Commit them.
+
+A weekly check compares with the main branch of both hosts.
+
+### A new type of test, in the core
+A file in `core/crates/core/src/analyses/` with its parameters, its data and `compute`, then one variant in both enums of `analyses/mod.rs`: the compiler names every place that must know it. Its moves, its page and its documentation come with the parts that are not here yet.
+
+## Tests
+
+| Where | What | Time |
+|---|---|---|
+| `core/` | Known answers, equality with version 7.1, format of the results, cut and hostile files | 2 minutes |
+| `tests/host/` | G-code in the real planners of Klipper and Kalico, no hardware | seconds |
+| `tests/tools/` | The scripts of `tools/` | seconds |
+
+### Host tests
+
+They need a dedicated checkout of the host, because the setup script writes into it, and a Python environment with the requirements of the host:
+
+```bash
+git clone https://github.com/Klipper3d/klipper /tmp/klipper
+pip install -r /tmp/klipper/scripts/klippy-requirements.txt pytest
+tests/host/setup_host.sh /tmp/klipper
+SHAKETUNE_HOST_DIR=/tmp/klipper pytest tests/host
+```
+
+The `run_gcode` fixture runs G-code lines in the host and returns the moves that its planner made. These tests do not reproduce real timing.
+
+### References of the core
+
+The references are the results of the Python code of version 7.1. This code is no longer on this branch: the tools take it from the history of the repository, and need its packages.
+
+```bash
+pip install -r <(python3 tools/v7.py)
+python3 tools/references.py klipper /tmp/klipper     # makes the references again
+python3 tools/compare.py klipper /tmp/klipper recording.stdata    # version 7.1 and the program, side by side
+```
+
+The references change only in a pull request whose title says so.
+
+## Pull requests
+
+- One subject per pull request. A change of behaviour comes with its test and its documentation.
+- A pull request is finished when it is merged: nothing is merged to be cleaned later.
+- Before a merge, a maintainer tries the branch on a real printer: the "Trial build" workflow gives it the built files, on the branch `try/<branch>`. Texts and documentation can be merged from the checks alone.
+- Commit messages: one summary line, and a short paragraph if the change needs context.
+- `dist/` is made by the release: never commit into it.
+- A change to the analysis needs a recording that shows the problem: attach the `.stdata` file.
+
+## Documents we keep, and the ones we do not
+
+Kept: `README.md` and `docs/` (users), `ARCHITECTURE.md`, `CONTRIBUTING.md`, `AGENTS.md` (rules and commands), `core/FORMAT.md` (recordings).
+Not kept: design notes of one feature, meeting notes, diagrams of the code. The code, its tests and the pull request say it.

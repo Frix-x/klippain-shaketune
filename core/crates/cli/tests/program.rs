@@ -1,4 +1,4 @@
-//! Runs the program on a synthetic recording, as the plugin does
+//! Runs the program on synthetic recordings
 #![allow(clippy::unwrap_used)]
 
 #[path = "../../core/tests/common/mod.rs"]
@@ -58,7 +58,7 @@ fn a_recording_is_analyzed_into_a_result_file() {
     assert_eq!(events(&wrong_parameters)[0]["code"], "invalid_parameter");
     assert!(!result.exists());
 
-    // A newer plugin can give a setting that this program does not know
+    // A newer page can give a setting that this program does not know
     let success = run(r#"{"kind": "input_shaper", "new_setting": 1}"#);
     assert_eq!(success.status.code(), Some(0));
     let events = events(&success);

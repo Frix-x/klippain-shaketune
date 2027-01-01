@@ -1,8 +1,8 @@
 # Format of the recordings of version 8
 
-A `.stdata` file is the stream that the worker also sends to the live analysis, as a list of chunks. A file cut at any
-place can be read up to its last complete chunk. The reader is `crates/core/src/recording/stream.rs`, and
-`write_chunk` and `create_stream_file` of `crates/core/tests/references/generate.py` are a complete writer.
+A `.stdata` file is a list of chunks, written during the test and read by the live analysis at the same time. A file
+cut at any place can be read up to its last complete chunk. The reader is `crates/core/src/recording/stream.rs`, and
+`write_chunk` and `create_stream_file` of `tools/references.py` are a complete writer.
 
 The files of versions 5 to 7 are still read. They are one Zstandard stream, so they start with the bytes `28 B5 2F FD`,
 when a file of version 8 starts with `{`.
@@ -68,7 +68,7 @@ of samples. They are in `crates/core/src/recording/mod.rs`, with the reason of e
 
 ## Why this compression
 
-It must be written by the worker with the standard library of Python only, on a slow board, during the test. Sizes
+It was chosen for a writer that only has the standard library of Python, on a slow board, during the test. Sizes
 of the recordings of a Voron (X axis of 429,457 samples, vibrations profile of 1,867,356 samples), and processor time of
 the writer on a PC for each batch of 800 samples:
 

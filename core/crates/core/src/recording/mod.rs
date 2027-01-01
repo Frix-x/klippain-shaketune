@@ -1,4 +1,4 @@
-//! Recordings: what the plugin saved during a test. Every file format is converted to these types, so the rest of
+//! Recordings: what was saved during a test. Every file format is converted to these types, so the rest of
 //! the core never sees a file format or the name of a measurement.
 
 mod quality;

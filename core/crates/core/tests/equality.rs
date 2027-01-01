@@ -1,5 +1,5 @@
 //! Checks that the results are the same as the ones of the Python code of version 7.1 with each host. They are saved in
-//! `references/`, with the script that creates them.
+//! `references/`, and `tools/references.py` creates them.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::print_stdout)]
 
 mod common;

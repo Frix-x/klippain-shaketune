@@ -1,0 +1,26 @@
+# A merge into `beta` or `stable` is a release: this gives it its tag and its page on GitHub
+name: Publish
+on:
+  push:
+    branches: [beta, stable]
+
+permissions: {}
+
+jobs:
+  tag:
+    name: Tag
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The first commit of the branch has no built files
+      - if: hashFiles('dist/manifest.json') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(jq --raw-output .version dist/manifest.json)
+          gh release create "v$version" --target "$GITHUB_SHA" --generate-notes ${{ github.ref_name == 'beta' && '--prerelease' || '' }}

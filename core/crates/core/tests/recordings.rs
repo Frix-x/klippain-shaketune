@@ -78,7 +78,7 @@ fn vibration(count: usize) -> Vec<[f64; 4]> {
 }
 
 #[test]
-fn a_file_written_by_the_plugin_is_read() {
+fn a_file_of_version_8_is_read() {
     let mut recording = Recording::open(NEW_FILE).unwrap();
     assert_eq!(recording.context.shaketune_version.as_deref(), Some("v8.0.0"));
     assert_eq!(recording.context.host.as_deref(), Some("kalico"));

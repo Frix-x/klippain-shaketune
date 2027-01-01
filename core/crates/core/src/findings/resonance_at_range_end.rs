@@ -6,11 +6,7 @@ use crate::analyses::Data;
 /// Part of the tested range, at its end, where the peak of a resonance is not complete
 const END_OF_RANGE: f64 = 0.05;
 
-pub(super) static DETECTOR: Detector = Detector {
-    id: "resonance_at_range_end",
-    doc: include_str!("../../../../../docs/issues/resonance_at_range_end.md"),
-    check,
-};
+pub(super) static DETECTOR: Detector = Detector { id: "resonance_at_range_end", check };
 
 fn check(input: &Input) -> Check {
     // The oldest recordings do not have the settings of the test

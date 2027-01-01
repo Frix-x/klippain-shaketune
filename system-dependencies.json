@@ -1,6 +1,1 @@
-{
-    "debian": [
-        "python3-venv",
-        "libopenblas-dev"
-    ]
-}
+{}

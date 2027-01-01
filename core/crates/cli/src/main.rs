@@ -1,4 +1,4 @@
-//! Program run by the plugin on the printer. It writes events on its standard output, as one JSON object per line.
+//! The program of the printer. It writes events on its standard output, as one JSON object per line.
 
 use std::fs::{self, File};
 use std::io::{self, BufReader, Write};
@@ -84,10 +84,6 @@ fn run_analysis(parameters: &str, recording: &Path, result: &Path) -> Result<(),
     }
     for name in &report.unknown_parameters {
         emit(&json!({ "event": "warning", "code": "unknown_parameter", "name": name })).map_err(output_failure)?;
-    }
-    for finding in &report.findings {
-        emit(&json!({ "event": "finding", "id": finding.id, "message": finding.sentence() }))
-            .map_err(output_failure)?;
     }
     emit(&json!({ "event": "result", "path": result, "summary": report.summary })).map_err(output_failure)
 }

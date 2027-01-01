@@ -1,0 +1,24 @@
+# Rules of "cargo deny check" for the crates that the core uses
+
+[graph]
+targets = [
+    "aarch64-unknown-linux-musl",
+    "armv7-unknown-linux-musleabihf",
+    "x86_64-unknown-linux-musl",
+    "wasm32-unknown-unknown",
+]
+
+[licenses]
+# Licences that a program under the GPL version 3 can contain
+allow = ["MIT", "Apache-2.0", "Unicode-3.0"]
+
+# The crates of Shake&Tune are not published
+[licenses.private]
+ignore = true
+
+[bans]
+multiple-versions = "deny"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

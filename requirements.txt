@@ -1,4 +1,0 @@
---prefer-binary
-matplotlib>=3.8,<4
-numpy>=1.26,<3
-zstandard>=0.23,<1
