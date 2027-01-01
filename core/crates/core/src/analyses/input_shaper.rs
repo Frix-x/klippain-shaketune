@@ -2,17 +2,18 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::axis_peaks::{self, Peak, Resonances};
+use super::tone::{self, Tone};
 use super::{Summary, check_max_freq, check_sweep, compute_spectrogram};
 use crate::Error;
 use crate::compact::{self, Map};
 use crate::dsp::numeric::{interp_all, max};
 use crate::dsp::{Grid, PeakDetection, detect_peaks, find_resonance};
+use crate::limits::{MAX_VIBRATIONS, PEAK_MIN_HEIGHT};
 use crate::recording::{Recording, Subject};
-use crate::shapers::{self, Calibration, FittedShaper, find_best_shaper};
+use crate::shapers::{self, Calibration, Choice, FittedShaper, find_best_shaper};
 
 const PEAKS_DETECTION_THRESHOLD: f64 = 0.05; // relative to the highest value of the spectrum
-const PEAKS_EFFECT_THRESHOLD: f64 = 0.12; // relative to the highest value of the spectrum
-const MAX_VIBRATIONS: f64 = 0.05; // for the shaper recommended for performance
 const DEFAULT_DAMPING_RATIO: f64 = 0.1; // when it cannot be measured
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -48,6 +49,14 @@ pub struct Data {
     pub detection_threshold: f64,
     /// Only the peaks above it have a visible effect
     pub effect_threshold: f64,
+    /// Peaks that can move the part, from the lowest frequency. They are read on the spectrum itself, so two close
+    /// ones are not merged as in `peaks`
+    pub effect_peaks: Vec<Peak>,
+    /// Position of the highest one in `effect_peaks`
+    pub main_peak: Option<usize>,
+    pub resonances: Resonances,
+    /// Missing when the test is too short to find one
+    pub constant_tone: Option<Tone>,
     /// Frequency of the highest peak of the graph
     pub main_resonance: f64,
     pub damping_ratio: f64,
@@ -70,6 +79,9 @@ pub struct Shaper {
     pub vibrations: f64,
     pub smoothing: f64,
     pub max_accel: f64,
+    /// What the host minimizes to choose a shaper
+    pub score: f64,
+    pub choice: Choice,
     /// Frequencies of the response, which are not always the ones of the spectrum
     pub freqs: Grid,
     /// Part of the vibrations left at each frequency, from 0 to 1
@@ -87,7 +99,7 @@ pub struct Recommendation {
     pub freq: f64,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Purpose {
     Best,
@@ -120,9 +132,10 @@ pub fn compute(recording: &mut Recording, parameters: &Parameters) -> Result<Dat
         max_smoothing: parameters.max_smoothing,
         max_freq: parameters.max_freq,
     };
-    let (best, fitted_shapers) = find_best_shaper(&calibration);
-    let recommendations = recommend(&fitted_shapers, best);
-    let shapers = fitted_shapers.iter().map(|shaper| describe_shaper(&calibration, shaper)).collect();
+    let selection = find_best_shaper(&calibration);
+    let recommendations = recommend(&selection.shapers, selection.best);
+    let describe = |(shaper, choice)| describe_shaper(&calibration, shaper, choice);
+    let shapers = selection.shapers.iter().zip(selection.choices).map(describe).collect();
 
     spectrum.truncate(parameters.max_freq);
     history.iter_mut().for_each(|powers| powers.truncate(spectrum.freqs.len));
@@ -130,6 +143,12 @@ pub fn compute(recording: &mut Recording, parameters: &Parameters) -> Result<Dat
     let detection_threshold = PEAKS_DETECTION_THRESHOLD * highest;
     let detection =
         PeakDetection { threshold: detection_threshold, relative_height: None, window_size: 5, vicinity: 3 };
+    let effect_peaks = axis_peaks::find(&spectrum.sum, &spectrum.freqs);
+    let main_peak = (0..effect_peaks.len())
+        .rev()
+        .max_by(|&a, &b| spectrum.sum[effect_peaks[a].index].total_cmp(&spectrum.sum[effect_peaks[b].index]));
+    let resonances =
+        axis_peaks::estimate_resonances(&spectrum.sum, &effect_peaks, resonance.damping_ratio, DEFAULT_DAMPING_RATIO);
     let [psd_x, psd_y, psd_z] = spectrum.axes;
     Ok(Data {
         subject: measurement.subject,
@@ -140,7 +159,11 @@ pub fn compute(recording: &mut Recording, parameters: &Parameters) -> Result<Dat
         psd_y,
         psd_z,
         detection_threshold,
-        effect_threshold: PEAKS_EFFECT_THRESHOLD * highest,
+        effect_threshold: PEAK_MIN_HEIGHT * highest,
+        effect_peaks,
+        main_peak,
+        resonances,
+        constant_tone: tone::find(&history, &spectrum.freqs, resonance.freq),
         main_resonance: resonance.freq,
         damping_ratio,
         host: set.host,
@@ -152,7 +175,7 @@ pub fn compute(recording: &mut Recording, parameters: &Parameters) -> Result<Dat
     })
 }
 
-fn describe_shaper(calibration: &Calibration, shaper: &FittedShaper) -> Shaper {
+fn describe_shaper(calibration: &Calibration, shaper: &FittedShaper, choice: Choice) -> Shaper {
     let (mut freqs, mut response) = calibration.response_curve(shaper);
     let mut graph_freqs = calibration.spectrum.freqs;
     graph_freqs.truncate(calibration.max_freq);
@@ -166,6 +189,8 @@ fn describe_shaper(calibration: &Calibration, shaper: &FittedShaper) -> Shaper {
         vibrations: shaper.vibrations,
         smoothing: shaper.smoothing,
         max_accel: shaper.max_accel,
+        score: shaper.score,
+        choice,
         freqs,
         response,
         filtered_psd,

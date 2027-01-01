@@ -13,11 +13,14 @@ core/                     Rust workspace
   check_layers.sh         fails when a module uses a higher layer
   FORMAT.md               format of the recordings of version 8
   crates/core/src/        layers, from the lowest to the highest. Each one only uses the ones before it
+    limits.rs             every number that decides something, with its unit and its reason
     dsp/                  signal processing on plain numbers. Welch computes every spectrum
     shapers/              input shapers and selection rules, one table per host
+    ringing/              what a corner leaves on a wall, from the resonances of an axis
     recording/            reads the files and the streams, repairs the samples
     analyses/  live.rs    one file per type of test, and the spectrum during a test
     findings/  result.rs  one file per detector, and what is stored
+    decisions/            words and advice from a stored result and settings: filters, speed, acceleration, comparisons
   crates/core/tests/      equality.rs (same results as version 7.1), choices.rs (deliberate choices that look like mistakes), ...
     references/           results of version 7.1, made by tools/references.py; sources.json says from which commits
   crates/runner/src/      a test on a real printer. lib.rs lists the modules in the order of their layers
@@ -29,7 +32,8 @@ core/                     Rust workspace
     events.rs  error.rs   what the program says: the only description of its events, and the codes of the refusals
   crates/runner/tests/    run.rs against the fake host of common/; moves.rs with random and hostile values
   crates/cli/             the program `shaketune`
-  crates/wasm/            the JavaScript interface
+  crates/wasm/            every function that the page calls (src/lib.rs), their types (src/types.d.ts), and
+                          tests/page.mjs that uses the built module in Node.js
 docs/                     user documentation; docs/issues/<id>.md, one page per detector
 install.py                the installer: detect() reads, plan() gives the steps as data, apply() runs them with a journal
 klipper_stub/             module of the hosts that only accepts the [shaketune] section of version 7
@@ -53,10 +57,11 @@ tools/
 
 - **Nothing of ours runs inside the host.** No plugin, no macro. The host is driven by G-code and its API socket. `klipper_stub/` is loaded by the host of a printer that had version 7, and does nothing there.
 - **The core has no access to files, network or clock**, and holds no sentence. A result is numbers and identifiers. A threshold or a zone shown on a graph is a field of the result.
+- **The core decides; the page measures and draws.** A number that can change a word, a sign, an advice or a stored value is a line of `limits.rs`. What depends on one recording is a field of its result, or a finding. What also depends on settings is a function of `decisions/`, which the page calls through `crates/wasm`: it is fed with parts of the results and with what the simulation of the page measured.
 - **The programs must only change when `core/` changes.** No version of Shake&Tune in them, and no file from outside `core/` included in them. `version` in `core/Cargo.toml` is the version of the core: increase it when the core computes, reads or writes something else.
 - **Same results as version 7.1.** `tests/equality.rs` compares with the references. Do not change a number of the analysis without saying it in the title of the pull request.
 - **Errors, never panics.** A file from a user can contain anything. `unwrap`, `expect` and `panic!` are refused outside of the tests.
-- **Old files stay readable.** Recordings of versions 5 to 8 must load. Adding a field to a result is free; changing the meaning of one increases `SCHEMA`. `tests/references/schema.json` has the names and types of every field: a test fails when they change, and tells how to update it.
+- **Old files stay readable.** Recordings of versions 5 to 8 must load. Adding a field to a result is free; removing one or changing its meaning increases the schema of its test, in `SCHEMAS` of `analyses/mod.rs`. `tests/references/schema.json` has the names and types of every field: a test fails when they change, and tells how to update it.
 - **A file can come from anyone.** `recording/mod.rs` has the limits of what is read. A recording whose end is missing gets the `truncated` warning.
 - **Nothing is sent before it is checked as text, and nothing is changed before the way back is written.** A new kind of line needs its rule in `envelope.rs`, with lines that break it. A new setting that a test changes needs its line in the journal, and the fake host must know it.
 - **A script that was sent will run**, even when the program left: the hosts drop none. What undoes it is sent behind it, and waited for. The host only tells a state when it changes: what listens must never miss a message.
@@ -89,7 +94,8 @@ ruff check && ruff format --check        # the Python files
 pytest tests/tools
 pytest tests/installer                   # add --write-screens after a wanted change of a text, and read the diff
 python3 tools/check_links.py
-python3 tools/dist.py --version test     # builds dist/, as the workflows do; needs rustup
+python3 tools/dist.py --version test     # builds dist/, as the workflows do; needs rustup and Node.js
+node core/crates/wasm/tests/page.mjs dist/wasm   # uses the built module as the page does; dist.py runs it too
 ```
 
 Host tests need a dedicated checkout of the host, because the setup script writes into it:
@@ -114,6 +120,8 @@ References of the core, after a change of a host: `pip install -r <(python3 tool
 - **A new movement, or a change of one:** its file in `crates/runner/src/moves/`, with `Parameters`, `propose` and `plan`, and for a new test one variant in `Test` of `moves/mod.rs`. Add a case in `tests/host/test_moves.py` and in `crates/runner/tests/`. Increase the version of the movement when the same parameters give other segments.
 - **A new event or code of refusal:** `events.rs` or `error.rs`. A code never changes its meaning.
 - **A new detector:** a file in `findings/`, a line in `DETECTORS`, and its page `docs/issues/<id>.md`. A test checks that the page exists.
+- **A new limit:** a line in `limits.rs`, with `guess` when no host gives it and it was not measured on several printers.
+- **A new answer for the page:** a function in `decisions/`, its function in `crates/wasm/src/lib.rs` with its types in `types.d.ts`, a known answer in `tests/decisions.rs`, and a line in `crates/wasm/tests/page.mjs`. A whole curve is one call, with arrays.
 - **A new crate:** it must pass `cargo deny check`, and its licence goes to `THIRD-PARTY.md` by itself.
 - **A new built file:** `tools/dist.py`. Every file of `dist/` is in `manifest.json` with its SHA-256.
 - **A new step of the installer:** its action in `ACTIONS`, its undo in `undo()`, its sentence in `describe_step()`. The tests that fail and kill at each step find it by themselves; update their lists of steps.

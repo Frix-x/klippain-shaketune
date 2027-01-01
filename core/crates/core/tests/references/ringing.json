@@ -1,0 +1,67 @@
+{
+ "about": "Ringing computed by the prototype of the page (app11: Predict.worst, wall, smoothing, maxAccel) and, step by step, by its tests/separate.mjs. Resonances of a Voron 2.4, one for each visible peak. In um, mm/s, mm/s2, mm",
+ "square_corner_velocity": 5,
+ "host": "klipper",
+ "axes": {
+  "x": {
+   "damping_ratio": 0.073,
+   "resonances": [
+    {
+     "freq": 51.48,
+     "damping_ratio": 0.0979,
+     "gain": 1.0509,
+     "peak": 0
+    }
+   ]
+  },
+  "y": {
+   "damping_ratio": 0.071,
+   "resonances": [
+    {
+     "freq": 35.95,
+     "damping_ratio": 0.1079,
+     "gain": 1.2174,
+     "peak": 0
+    },
+    {
+     "freq": 62.02,
+     "damping_ratio": 0.0901,
+     "gain": -0.2268,
+     "peak": 1
+    }
+   ]
+  }
+ },
+ "cases": [
+  {"axis": "y", "shaper": "none", "freq": 0, "speed": 100, "accel": 5000, "worst": 389.7053, "worst_speed": 75.71856, "shift": 0.95, "wavelength": 2.217072, "wall": [ 219.2495, 90.4942, -143.3807, 78.54165, 15.94187 ], "smoothing": 0.0, "max_accel": null, "step_by_step": 390.2675, "peaks": [ 391.2917, 26.25608 ]},
+  {"axis": "y", "shaper": "none", "freq": 0, "speed": 60, "accel": 3000, "worst": 238.834, "worst_speed": 43.18802, "shift": 0.95, "wavelength": 1.264564, "wall": [ 125.1327, -44.29357, -19.76456, -49.9487, 6.140216 ], "smoothing": 0.0, "max_accel": null},
+  {"axis": "y", "shaper": "none", "freq": 0, "speed": 200, "accel": 10000, "worst": 772.4318, "worst_speed": 146.4371, "shift": 0.95, "wavelength": 4.287742, "wall": [ 438.4989, 374.0337, 140.0609, -308.9162, 145.1178 ], "smoothing": 0.0, "max_accel": null},
+  {"axis": "y", "shaper": "zv", "freq": 41, "speed": 100, "accel": 5000, "worst": 74.70018, "worst_speed": 58.03892, "shift": 0.95, "wavelength": 1.699405, "wall": [ 38.81163, -29.07097, -17.84967, -3.874744, 6.754011 ], "smoothing": 0.09384893, "max_accel": 6502.738, "step_by_step": 74.73401, "peaks": [ 83.35485, 13.11134 ]},
+  {"axis": "y", "shaper": "zv", "freq": 41, "speed": 60, "accel": 3000, "worst": 48.60758, "worst_speed": 36.82335, "shift": 0.95, "wavelength": 1.078204, "wall": [ 26.16174, -21.61067, 19.14423, 7.8292, -0.5030797 ], "smoothing": 0.06484725, "max_accel": 6502.738},
+  {"axis": "y", "shaper": "zv", "freq": 41, "speed": 200, "accel": 10000, "worst": 140.7936, "worst_speed": 146.4371, "shift": 0.95, "wavelength": 4.287742, "wall": [ 53.00714, -16.88659, -65.57624, -56.23927, -20.94048 ], "smoothing": 0.1845267, "max_accel": 6502.738},
+  {"axis": "y", "shaper": "mzv", "freq": 36.2, "speed": 100, "accel": 5000, "worst": 18.08146, "worst_speed": 75.71856, "shift": 0.95, "wavelength": 2.217072, "wall": [ 1.484395, -10.30271, -4.26452, 5.096084, -2.751113 ], "smoothing": 0.1562805, "max_accel": 3838.566, "step_by_step": 18.10515, "peaks": [ 18.26484, 2.298555 ]},
+  {"axis": "y", "shaper": "mzv", "freq": 36.2, "speed": 60, "accel": 3000, "worst": 11.08414, "worst_speed": 45.30958, "shift": 0.95, "wavelength": 1.326684, "wall": [ 1.96089, -5.260527, 4.584568, -0.756297, 0.5977389 ], "smoothing": 0.09376833, "max_accel": 3838.566},
+  {"axis": "y", "shaper": "mzv", "freq": 36.2, "speed": 200, "accel": 10000, "worst": 35.8823, "worst_speed": 146.4371, "shift": 0.95, "wavelength": 4.287742, "wall": [ 1.375392, -14.15586, -20.61827, -5.852469, -9.330952 ], "smoothing": 0.3125611, "max_accel": 3838.566},
+  {"axis": "y", "shaper": "ei", "freq": 44.6, "speed": 100, "accel": 5000, "worst": 21.62201, "worst_speed": 75.71856, "shift": 0.95, "wavelength": 2.217072, "wall": [ -3.672171, -12.67138, -0.09943566, 2.964259, -2.958636 ], "smoothing": 0.1658525, "max_accel": 3617.315, "step_by_step": 21.61746, "peaks": [ 21.28405, 5.039693 ]},
+  {"axis": "y", "shaper": "ei", "freq": 44.6, "speed": 60, "accel": 3000, "worst": 13.25328, "worst_speed": 43.18802, "shift": 0.95, "wavelength": 1.264564, "wall": [ -0.4160029, -3.538871, 4.713727, 1.659049, 0.2332124 ], "smoothing": 0.09951149, "max_accel": 3617.315},
+  {"axis": "y", "shaper": "ei", "freq": 44.6, "speed": 200, "accel": 10000, "worst": 42.6882, "worst_speed": 146.4371, "shift": 0.95, "wavelength": 4.287742, "wall": [ -9.210863, -24.11512, -24.16058, 2.966197, -12.47535 ], "smoothing": 0.331705, "max_accel": 3617.315},
+  {"axis": "y", "shaper": "2hump_ei", "freq": 55, "speed": 100, "accel": 5000, "worst": 14.77255, "worst_speed": 75.71856, "shift": 0.95, "wavelength": 2.217072, "wall": [ -5.998975, -7.056512, 2.414421, -0.05816844, -1.66797 ], "smoothing": 0.1866427, "max_accel": 3214.485, "step_by_step": 14.77088, "peaks": [ 14.70536, 0.9144227 ]},
+  {"axis": "y", "shaper": "2hump_ei", "freq": 55, "speed": 60, "accel": 3000, "worst": 9.045117, "worst_speed": 45.30958, "shift": 0.95, "wavelength": 1.326684, "wall": [ -3.070691, -1.05893, 3.011058, 1.089201, 0.3988503 ], "smoothing": 0.1119856, "max_accel": 3214.485},
+  {"axis": "y", "shaper": "2hump_ei", "freq": 55, "speed": 200, "accel": 10000, "worst": 29.21965, "worst_speed": 146.4371, "shift": 0.95, "wavelength": 4.287742, "wall": [ -12.71851, -17.28769, -12.83758, 6.557331, -8.430883 ], "smoothing": 0.3732855, "max_accel": 3214.485},
+  {"axis": "y", "shaper": "3hump_ei", "freq": 66, "speed": 100, "accel": 5000, "worst": 7.804737, "worst_speed": 56.18677, "shift": 1.05, "wavelength": 1.48849, "wall": [ 4.053658, -3.087126, -0.2650754, -1.647731, -0.4437516 ], "smoothing": 0.2047307, "max_accel": 2930.673, "step_by_step": 7.821741, "peaks": [ 8.241623, 0.9740149 ]},
+  {"axis": "y", "shaper": "3hump_ei", "freq": 66, "speed": 60, "accel": 3000, "worst": 4.988288, "worst_speed": 35.71206, "shift": 1.05, "wavelength": 0.9460775, "wall": [ 2.656748, -1.998415, 1.136742, 0.4107949, -0.03696017 ], "smoothing": 0.1228384, "max_accel": 2930.673},
+  {"axis": "y", "shaper": "3hump_ei", "freq": 66, "speed": 200, "accel": 10000, "worst": 15.31144, "worst_speed": 153.509, "shift": 0.95, "wavelength": 4.494809, "wall": [ -7.576061, -9.044023, -6.296002, 3.352785, -4.611507 ], "smoothing": 0.4094614, "max_accel": 2930.673},
+  {"axis": "x", "shaper": "none", "freq": 0, "speed": 100, "accel": 5000, "worst": 170.9336, "worst_speed": 51.8586, "shift": 0.95, "wavelength": 1.060373, "wall": [ 94.91589, -64.23449, 41.19936, 12.9838, -3.798358 ], "smoothing": 0.0, "max_accel": null, "step_by_step": 171.616},
+  {"axis": "x", "shaper": "none", "freq": 0, "speed": 60, "accel": 3000, "worst": 106.7523, "worst_speed": 33.11516, "shift": 0.95, "wavelength": 0.6771185, "wall": [ 56.94953, -22.20708, -20.2835, 6.804094, -0.09527732 ], "smoothing": 0.0, "max_accel": null},
+  {"axis": "x", "shaper": "none", "freq": 0, "speed": 200, "accel": 10000, "worst": 336.2134, "worst_speed": 98.7172, "shift": 0.95, "wavelength": 2.018509, "wall": [ 189.8318, 54.15205, -137.931, 100.0035, -37.59151 ], "smoothing": 0.0, "max_accel": null},
+  {"axis": "x", "shaper": "zv", "freq": 55, "speed": 100, "accel": 5000, "worst": 24.54477, "worst_speed": 39.07898, "shift": 0.95, "wavelength": 0.7990631, "wall": [ 12.81282, -2.48274, -3.510395, -2.840751, -0.1287538 ], "smoothing": 0.05628935, "max_accel": 11707.48, "step_by_step": 24.58328},
+  {"axis": "x", "shaper": "zv", "freq": 55, "speed": 60, "accel": 3000, "worst": 16.24694, "worst_speed": 25.44739, "shift": 0.95, "wavelength": 0.5203327, "wall": [ 8.697101, 5.304546, 2.98791, 0.7453282, -0.01707818 ], "smoothing": 0.04013459, "max_accel": 11707.48},
+  {"axis": "x", "shaper": "zv", "freq": 55, "speed": 200, "accel": 10000, "worst": 45.4364, "worst_speed": 81.67771, "shift": 0.95, "wavelength": 1.670096, "wall": [ 21.88758, -21.3517, -4.604341, -5.228516, 3.851553 ], "smoothing": 0.1024983, "max_accel": 11707.48},
+  {"axis": "x", "shaper": "mzv", "freq": 51, "speed": 100, "accel": 5000, "worst": 6.356287, "worst_speed": 47.39588, "shift": 1.05, "wavelength": 0.8768246, "wall": [ 3.207444, -2.691713, 1.864551, 0.4342257, -0.1019893 ], "smoothing": 0.07871238, "max_accel": 7621.964, "step_by_step": 6.385704},
+  {"axis": "x", "shaper": "mzv", "freq": 51, "speed": 60, "accel": 3000, "worst": 4.001295, "worst_speed": 28.12502, "shift": 1.05, "wavelength": 0.5203134, "wall": [ 1.72351, 0.6487886, 0.163199, -0.07662668, -0.006195119 ], "smoothing": 0.05078896, "max_accel": 7621.964},
+  {"axis": "x", "shaper": "mzv", "freq": 51, "speed": 200, "accel": 10000, "worst": 12.44799, "worst_speed": 89.79175, "shift": 1.05, "wavelength": 1.661149, "wall": [ 6.557499, 1.233398, -5.156063, 2.6576, 1.012859 ], "smoothing": 0.1574248, "max_accel": 7621.964},
+  {"axis": "x", "shaper": "ei", "freq": 61, "speed": 100, "accel": 5000, "worst": 4.845098, "worst_speed": 51.8586, "shift": 0.95, "wavelength": 1.060373, "wall": [ -0.5990739, -0.0107285, 0.3511428, 0.5519738, 0.1731359 ], "smoothing": 0.08865961, "max_accel": 6766.713, "step_by_step": 4.855269},
+  {"axis": "x", "shaper": "ei", "freq": 61, "speed": 60, "accel": 3000, "worst": 3.023891, "worst_speed": 30.55924, "shift": 0.95, "wavelength": 0.6248566, "wall": [ 0.02766777, 1.195248, 0.4091338, -0.2592209, 0.003571711 ], "smoothing": 0.05530377, "max_accel": 6766.713},
+  {"axis": "x", "shaper": "ei", "freq": 61, "speed": 200, "accel": 10000, "worst": 9.514025, "worst_speed": 98.7172, "shift": 0.95, "wavelength": 2.018509, "wall": [ -1.650155, -5.170832, 1.022401, -0.6091404, 0.06781678 ], "smoothing": 0.1773192, "max_accel": 6766.713}
+ ]
+}

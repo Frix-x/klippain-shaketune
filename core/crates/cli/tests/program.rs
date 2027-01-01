@@ -107,7 +107,13 @@ fn the_version_tells_what_the_program_reads_and_writes() {
     let expected = json!({
         "event": "version",
         "core_version": env!("CARGO_PKG_VERSION"),
-        "schema": 1,
+        "schemas": {
+            "axes_map": 1,
+            "belts": 1,
+            "input_shaper": 1,
+            "static_frequency": 1,
+            "vibrations_profile": 2,
+        },
         "recording_format": 2,
     });
     assert_eq!(events(&output), [expected]);

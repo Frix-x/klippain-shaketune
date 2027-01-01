@@ -11,7 +11,10 @@ mod klipper;
 
 use serde::{Deserialize, Serialize};
 
-pub use calibrate::{Calibration, FittedShaper, find_best_shaper};
+pub use calibrate::{
+    Calibration, Choice, FittedShaper, Reason, Selection, find_best_shaper, find_max_accel, response, shaper_smoothing,
+    test_pulses,
+};
 pub use kalico::SET as KALICO;
 pub use klipper::SET as KLIPPER;
 
@@ -79,7 +82,35 @@ pub fn select(host: Option<&str>, probes: &[Probe]) -> (&'static ShaperSet, bool
     }
 }
 
+/// The newest definitions of a host. Klipper is used for the unknown hosts
+pub fn of_host(host: Option<&str>) -> &'static ShaperSet {
+    select(host, &[]).0
+}
+
+impl Pulses {
+    /// A movement that no shaper changes
+    pub fn none() -> Self {
+        Self { amplitudes: vec![1.0], times: vec![0.0] }
+    }
+
+    /// As the hosts apply them: the amplitudes add up to one, and the times are around their mean, so that a movement
+    /// at a constant speed is not changed
+    pub fn centered(mut self) -> Self {
+        let total: f64 = self.amplitudes.iter().sum();
+        self.amplitudes.iter_mut().for_each(|amplitude| *amplitude /= total);
+        let shift: f64 = self.amplitudes.iter().zip(&self.times).map(|(amplitude, time)| amplitude * time).sum();
+        self.times.iter_mut().for_each(|time| *time -= shift);
+        self
+    }
+}
+
 impl ShaperSet {
+    /// Pulses of a shaper of this host, or none when the shaper is not known
+    pub fn pulses(&self, name: &str, freq: f64, damping_ratio: f64) -> Option<Pulses> {
+        let shaper = self.shapers.iter().find(|shaper| shaper.name == name)?;
+        Some((shaper.pulses)(freq, damping_ratio))
+    }
+
     fn matches(&self, probe: &Probe) -> bool {
         let is_close = |ours: &[f64], saved: &[f64]| {
             ours.len() == saved.len() && ours.iter().zip(saved).all(|(a, b)| (a - b).abs() < PROBE_TOLERANCE)

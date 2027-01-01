@@ -5,9 +5,12 @@
 
 use std::f64::consts::PI;
 
+use serde::Serialize;
+
 use super::{Pulses, ShaperDef, ShaperSet};
 use crate::dsp::numeric::{interp_all, max};
 use crate::dsp::{Grid, Spectrum};
+use crate::limits::{FILTER_BETTER, FILTER_CLEARLY_LESS, FILTER_MUCH_BETTER, TARGET_SMOOTHING};
 
 const TESTED_SHAPERS: [&str; 5] = ["zv", "mzv", "ei", "2hump_ei", "3hump_ei"];
 const MAX_SHAPER_FREQ: f64 = 150.0;
@@ -18,7 +21,6 @@ const TEST_DAMPING_RATIOS: [f64; 3] = [0.075, 0.1, 0.15];
 /// A shaper cannot reduce the vibrations more than this, so the lower ones are ignored
 const VIBRATION_REDUCTION: f64 = 20.0;
 const DEFAULT_ACCEL: f64 = 5000.0;
-const TARGET_SMOOTHING: f64 = 0.12;
 
 /// What the shapers have to be adapted to
 pub struct Calibration<'a> {
@@ -45,16 +47,48 @@ pub struct FittedShaper {
     pub max_accel: f64,
 }
 
-/// Fit all the shapers, and return them with the position of the best one
-pub fn find_best_shaper(calibration: &Calibration) -> (usize, Vec<FittedShaper>) {
+/// Why a shaper took the lead over the ones tested before it, or did not
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+pub struct Choice {
+    pub reason: Reason,
+    /// The shaper that was leading when this one was tested
+    pub against: Option<&'static str>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Reason {
+    FirstTested,
+    MuchLowerScore,
+    LowerScoreAndSmoothing,
+    /// Fewer vibrations and a lower smoothing
+    LessOfBoth,
+    /// ZV was leading, and this one leaves clearly fewer vibrations
+    ReplacesZv,
+    NotBetter,
+}
+
+/// All the shapers, each one at its best frequency, and the one that the host would choose
+pub struct Selection {
+    pub best: usize,
+    pub shapers: Vec<FittedShaper>,
+    /// For each shaper, in the same order
+    pub choices: Vec<Choice>,
+}
+
+pub fn find_best_shaper(calibration: &Calibration) -> Selection {
     let rules = &calibration.set.rules;
     let mut fitted: Vec<FittedShaper> = Vec::new();
+    let mut choices: Vec<Choice> = Vec::new();
     let mut best = 0;
     for shaper in calibration.set.shapers.iter().filter(|shaper| TESTED_SHAPERS.contains(&shaper.name)) {
         let (selected, results) = fit_shaper(calibration, shaper);
         fitted.push(results[selected].clone());
         let current = fitted.len() - 1;
-        if is_much_better(&fitted[current], &fitted[best]) {
+        let leader = fitted[best].name;
+        let mut reason =
+            if current == 0 { Reason::FirstTested } else { compare_scores(&fitted[current], &fitted[best]) };
+        if reason != Reason::NotBetter {
             best = current;
         }
         if rules.prefers_lower_smoothing {
@@ -62,20 +96,34 @@ pub fn find_best_shaper(calibration: &Calibration) -> (usize, Vec<FittedShaper>)
                 if result.vibrations < fitted[best].vibrations && result.smoothing < fitted[best].smoothing {
                     fitted[current] = result.clone();
                     best = current;
+                    if reason == Reason::NotBetter {
+                        reason = Reason::LessOfBoth;
+                    }
                 }
             }
         }
+        choices.push(Choice { reason, against: (current > 0).then_some(leader) });
     }
     if rules.avoids_zv && fitted[best].name == "zv" {
-        let lower_vibrations = |shaper: &FittedShaper| shaper.vibrations * 1.1 < fitted[best].vibrations;
-        best = fitted.iter().position(lower_vibrations).unwrap_or(best);
+        let lower_vibrations =
+            |shaper: &FittedShaper| shaper.vibrations * FILTER_CLEARLY_LESS < fitted[best].vibrations;
+        if let Some(other) = fitted.iter().position(lower_vibrations) {
+            choices[other] = Choice { reason: Reason::ReplacesZv, against: Some(fitted[best].name) };
+            best = other;
+        }
     }
-    (best, fitted)
+    Selection { best, shapers: fitted, choices }
 }
 
 /// A shaper must improve the score a lot, or improve a bit both the score and the smoothing
-fn is_much_better(shaper: &FittedShaper, best: &FittedShaper) -> bool {
-    shaper.score * 1.2 < best.score || (shaper.score * 1.05 < best.score && shaper.smoothing * 1.1 < best.smoothing)
+fn compare_scores(shaper: &FittedShaper, best: &FittedShaper) -> Reason {
+    if shaper.score * FILTER_MUCH_BETTER < best.score {
+        Reason::MuchLowerScore
+    } else if shaper.score * FILTER_BETTER < best.score && shaper.smoothing * FILTER_CLEARLY_LESS < best.smoothing {
+        Reason::LowerScoreAndSmoothing
+    } else {
+        Reason::NotBetter
+    }
 }
 
 /// Test all the frequencies of a shaper. Return the position of the selected one, and all the results
@@ -98,15 +146,7 @@ fn fit_shaper(calibration: &Calibration, shaper: &ShaperDef) -> (usize, Vec<Fitt
             return (best, results);
         }
 
-        let mut vibrations = 0.0;
-        let mut response = vec![0.0; freqs.len()];
-        for ratio in TEST_DAMPING_RATIOS {
-            let ratio_response = estimate_response(&pulses, ratio, &freqs);
-            vibrations = remaining_vibrations(&ratio_response, psd).max(vibrations);
-            for (value, ratio_value) in response.iter_mut().zip(ratio_response) {
-                *value = ratio_value.max(*value);
-            }
-        }
+        let (vibrations, response) = test_pulses(&pulses, psd, &freqs);
         results.push(FittedShaper {
             name: shaper.name,
             freq,
@@ -130,6 +170,29 @@ fn fit_shaper(calibration: &Calibration, shaper: &ShaperDef) -> (usize, Vec<Fitt
         }
     }
     (selected, results)
+}
+
+/// Part of the measured vibrations left by these pulses, from 0 to 1, and the part left at each frequency. The damping
+/// ratio of the printer is not known exactly, so both are the worst of several ones
+pub fn test_pulses(pulses: &Pulses, psd: &[f64], freqs: &[f64]) -> (f64, Vec<f64>) {
+    let mut vibrations = 0.0;
+    let mut response = vec![0.0; freqs.len()];
+    for ratio in TEST_DAMPING_RATIOS {
+        let ratio_response = estimate_response(pulses, ratio, freqs);
+        vibrations = remaining_vibrations(&ratio_response, psd).max(vibrations);
+        for (value, ratio_value) in response.iter_mut().zip(ratio_response) {
+            *value = ratio_value.max(*value);
+        }
+    }
+    (vibrations, response)
+}
+
+/// Part of the vibrations left by these pulses at each frequency, from 0 to 1: the worst of several damping ratios
+pub fn response(pulses: &Pulses, freqs: &[f64]) -> Vec<f64> {
+    let worst = |&freq: &f64| {
+        TEST_DAMPING_RATIOS.iter().map(|&ratio| estimate_response(pulses, ratio, &[freq])[0]).fold(0.0, f64::max)
+    };
+    freqs.iter().map(worst).collect()
 }
 
 /// Part of the vibrations left by a shaper at each frequency, for a printer with this damping ratio
@@ -159,7 +222,7 @@ fn remaining_vibrations(response: &[f64], psd: &[f64]) -> f64 {
 }
 
 /// Largest distance in mm between the wanted path and the real one, in 90 and 180 degrees corners
-fn shaper_smoothing(pulses: &Pulses, accel: f64, square_corner_velocity: f64) -> f64 {
+pub fn shaper_smoothing(pulses: &Pulses, accel: f64, square_corner_velocity: f64) -> f64 {
     let half_accel = accel * 0.5;
     let steps = || pulses.amplitudes.iter().zip(&pulses.times);
     let total: f64 = pulses.amplitudes.iter().sum();
@@ -177,7 +240,7 @@ fn shaper_smoothing(pulses: &Pulses, accel: f64, square_corner_velocity: f64) ->
 }
 
 /// Highest acceleration that keeps the smoothing acceptable, found by successive halvings
-fn find_max_accel(pulses: &Pulses, square_corner_velocity: f64) -> f64 {
+pub fn find_max_accel(pulses: &Pulses, square_corner_velocity: f64) -> f64 {
     let is_acceptable = |accel: f64| shaper_smoothing(pulses, accel, square_corner_velocity) <= TARGET_SMOOTHING;
     if !is_acceptable(1e-9) {
         return 0.0;

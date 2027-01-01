@@ -7,7 +7,7 @@ use common::{cases, sweep, write_stream};
 use serde_json::{Value, json};
 use shaketune_core::findings::DETECTORS;
 use shaketune_core::shapers::{KLIPPER, PROBE_DAMPING_RATIO, PROBE_FREQ};
-use shaketune_core::{Report, analyze};
+use shaketune_core::{Report, analyze, version};
 
 fn analyze_sweep(context: Value, resonance: f64, parameters: Value) -> Report {
     let content = write_stream(&context, &[sweep(&[[resonance, 0.05, 1.0]])]);
@@ -41,7 +41,7 @@ fn results_have_a_stable_format_and_a_small_size() {
         ("input_shaper: resonance at the end of the test", 180_000),
         ("belts: weak belt", 20_000),
         ("static_frequency: two measurements", 20_000),
-        ("vibrations_profile: healthy motors", 200_000),
+        ("vibrations_profile: healthy motors", 60_000),
         ("axes_map: tilted accelerometer", 150_000),
     ] {
         let case = cases().into_iter().find(|case| case.name == name).unwrap();
@@ -55,7 +55,7 @@ fn results_have_a_stable_format_and_a_small_size() {
         assert!(text.len() < max_size, "{kind}: {} bytes", text.len());
 
         let result: Value = serde_json::from_str(&text).unwrap();
-        assert_eq!((&result["schema"], &result["data"]["kind"]), (&json!(1), &json!(kind)));
+        assert_eq!((&result["schema"], &result["data"]["kind"]), (&json!(version().schemas[kind]), &json!(kind)));
         for (name, value) in case.parameters.as_object().unwrap() {
             assert_eq!(&result["parameters"][name], value, "{name}");
         }
@@ -70,7 +70,7 @@ fn results_have_a_stable_format_and_a_small_size() {
         std::fs::write(&path, format!("{:#}\n", Value::Object(shapes))).unwrap();
         panic!(
             "The format of the results has changed. If this is wanted, replace tests/references/schema.json with {}, \
-             and increase SCHEMA when a field was removed or has another meaning",
+             and increase the schema of the test in SCHEMAS when a field was removed or has another meaning",
             path.display()
         );
     }

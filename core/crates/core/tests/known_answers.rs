@@ -241,7 +241,7 @@ fn best_shaper_is_at_the_frequency_of_the_resonance() {
             max_smoothing: None,
             max_freq: 200.0,
         };
-        let (_, shapers) = find_best_shaper(&calibration);
+        let shapers = find_best_shaper(&calibration).shapers;
         assert_eq!(shapers.len(), 5);
         assert_eq!(shapers[1].name, "mzv");
         assert_close(shapers[1].freq, 60.0, 4.0);

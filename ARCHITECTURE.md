@@ -34,7 +34,7 @@ Version 8 is being built. Each part below is marked **here** when it is in this 
 | Program | Rust | Here | The command line of the printer: `propose`, `run`, `restore`, `moves`, `analyze`, `version` | Contain an analysis rule |
 | Runner, in the program | Rust | Here | One test from start to end: the moves, their check, recording, restoring the printer | Contain an analysis rule |
 | Component | Python | Coming | Serving the page; starting and stopping the program; relaying its events | Read a result, compute, know a test |
-| Page | JavaScript | Coming | Screens, graphs, the simulation; the only place where a test is started | Decide a word, a sign or an advice from a number |
+| Page | JavaScript | Coming. Its interface with the core is here | Screens, graphs, the simulation; the only place where a test is started | Decide a word, a sign or an advice from a number |
 | Installer | Python | Here: `install.py` | Installing, updating, removing, going back to version 7 | Run as root; edit `printer.cfg`; touch the folder of version 7 |
 | Stub | Python | Here: `klipper_stub/` | Answering to the `[shaketune]` section that version 7 left in a `printer.cfg` | Do anything else |
 
@@ -67,13 +67,30 @@ The layers of `core/crates/core/src`, from the lowest to the highest. Each one o
 
 | Layer | Content |
 |---|---|
-| `dsp/` | Signal processing on plain numbers. Welch computes every spectrum |
-| `shapers/` | Input shapers and selection rules, one table per host |
+| `limits.rs`, `dsp/` | Every number that decides something. Signal processing on plain numbers: Welch computes every spectrum |
+| `shapers/`, `ringing/` | Input shapers and selection rules, one table per host. What a corner leaves on a wall |
 | `recording/` | Reads the files and the streams, repairs the lost samples |
 | `analyses/`, `live.rs` | One file per type of test, and the spectrum during a test |
 | `findings/`, `result.rs` | One file per detector, and what is stored |
+| `decisions/` | Words and advice that depend on a stored result and on settings |
 
 The five tests are `axes_map`, `belts`, `input_shaper`, `static_frequency` and `vibrations_profile`.
+
+**One source for each rule.** The core decides; the page measures and draws.
+
+| What | Where | Examples |
+|---|---|---|
+| A number that decides | A line of `limits.rs`: value, unit, reason, and `guess` when prints or users must confirm it. The page receives the list for its help | 20 Hz, 10 µm, 2 µm per mm |
+| What depends on one recording | A field of its result, or a finding | The peaks that count with their exact frequency, the resonances of the axis, why each shaper leads or not, the quiet and the noisy speeds; findings `two_peaks`, `rocking_carriage`, `wrong_axes_map`, `motors_not_alike` |
+| What also depends on settings, the ones of the printer or tried ones | A function of `decisions/`, fed with parts of the results under the same names | Ringing as a worst case, shapers that cannot be ranked, advised shaper and wall speed, a value at two dates |
+| What needs a part | The same functions, fed with what the simulation of the page measured | Advised acceleration going down (two corner errors), two settings compared (corner error, print time) |
+
+- **Ringing** is given "up to": the largest ripple for every wall speed up to the one of the outer walls, with the resonances as measured, 5% lower and 5% higher. `shown` is the only value that may be written: no decimal, two digits above 100, nothing under 10 µm.
+- **The resonances of an axis** are a field of its result, with their origin. Today the origin is `spectrum_estimate`: one resonance for each peak, a gain from its height, the damping ratio of the main peak for all, and no resonance that moves against another. On the recordings of one printer it is 3% from a fit for an axis with one peak, and 43% too low for an axis with two. The fit of one resonance per visible peak, from the commanded moves, is coming: it will be another origin of the same field.
+- **A constant tone**, as a fan makes, is a field of the result of an axis (`constant_tone`). No recording of a real fan exists yet, so it is not a finding, and it removes no peak.
+- **The result of the motors** does not store its energies for each direction and speed: `energies_map` makes them again from the two curves that were measured.
+
+**The interface of the page** is `core/crates/wasm/src/lib.rs`: every function that the page calls, with the types of `types.d.ts`, which `wasm-bindgen` writes in the built module. `analyze` and `version` use the JSON texts of the program. The other functions take and return plain objects; a whole curve is one call, with typed arrays. An error is thrown with its identifier as its name. `crates/wasm/tests/page.mjs` uses the built module in Node.js as the page does, and `tools/dist.py` runs it on what it builds.
 
 **Same results as version 7.1.** `core/crates/core/tests/references/` has the results of the Python code of version 7.1, with the input shapers of each host, for synthetic recordings. The tests of the core compare with them. `tools/references.py` makes them again, with the code of version 7.1 taken from the history of the repository.
 
@@ -82,14 +99,15 @@ The five tests are `axes_map`, `belts`, `input_shaper`, `static_frequency` and `
 | Contract | Format | Owner | Rule of change |
 |---|---|---|---|
 | Recording | `.stdata`: chunks, a JSON line then compressed samples | `core/FORMAT.md` | A new field or kind of chunk is free. `"required": true` or a higher `format` makes older readers refuse with `newer_format`. Files of versions 5 to 8 are read for ever |
-| Result | `.json`: numbers and identifiers, no sentence | `core/crates/core/src/result.rs`; its shape is in `tests/references/schema.json` | Adding a field is free. Removing one or changing its meaning increases `SCHEMA` |
+| Result | `.json`: numbers and identifiers, no sentence | `core/crates/core/src/result.rs`; its shape is in `tests/references/schema.json` | One schema number for each test, in `SCHEMAS` of `analyses/mod.rs`. Adding a field is free. Removing one or changing its meaning increases the schema of this test only |
 | Program | `shaketune propose / run / restore / moves / analyze / version`; `stop` on its input | `core/crates/cli` | Same commit as what starts it |
 | Events | One JSON object per line on the output of the program: `status`, `hello`, `measurement`, `frame`, `warning`, `error`, `recording`, `result`, `proposal`, `moves`, `checked` | `core/crates/runner/src/events.rs`, the only description of them | Unknown events and fields are ignored. A frame may be lost: it is the whole spectrum so far |
 | Refusals | A code and values, no sentence | `core/crates/runner/src/error.rs` | A code never changes its meaning |
 | Host | G-code and the API socket of Klipper and Kalico: `info`, `gcode/script`, `gcode/subscribe_output`, `objects/query` and `subscribe`, `<chip>/dump_<chip>`, `motion_report/dump_trapq` | The hosts; `core/crates/runner/src/host.rs` is the only file that talks to them | We follow the hosts; our G-code runs in their real planners in the checks |
 | Journal | A text file: the G-code that puts the printer back, one command per line. The first one restores the G-code state that the test saved, under a name that a restarted host does not know | `core/crates/runner/src/journal.rs` | |
 | History | `history.jsonl` in the folder of the results: a line when a recording ends, one more when its result exists | `core/crates/runner/src/run.rs` | A reader skips a line that it cannot read |
-| Finding | `{id, severity, confidence, values, marks}` in a result | `core/crates/core/src/findings` | Its sentence is the `summary:` line of `docs/issues/<id>.md`, filled with `values` by what shows it |
+| Finding | `{id, severity, confidence, subject, values, marks}` in a result | `core/crates/core/src/findings` | Its sentence is the `summary:` line of `docs/issues/<id>.md`, filled with `subject` and `values` by what shows it |
+| Page and core | The functions of `core/crates/wasm/src/lib.rs`, typed by `types.d.ts` | `core/crates/wasm` | The page calls nothing else. A new function is free; the inputs are parts of the results, so they follow the schema of their test |
 | Built files | `dist/manifest.json`: version, what the core reads and writes, SHA-256 of each file | `tools/dist.py` | |
 | Installed files | `~/shaketune` (a clone of one branch), a link in the components of Moonraker, two sections in `moonraker.conf`, and for a printer that had version 7 a link in Klipper | `install.py` | What it expects from the parts that are coming is in section 7 |
 

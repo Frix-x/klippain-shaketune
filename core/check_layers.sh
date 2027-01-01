@@ -19,12 +19,16 @@ check() {
     cd "$OLDPWD" || exit 2
 }
 
-check core "error.rs compact.rs dsp/*.rs" shapers recording analyses live findings result
-check core "shapers/*.rs" recording analyses live findings result
-check core "recording/*.rs" analyses live findings result
-check core "live.rs" analyses findings result
-check core "analyses/*.rs" live findings result
-check core "findings/*.rs" live result
+check core "error.rs compact.rs limits.rs dsp/*.rs" shapers ringing recording analyses live findings result decisions
+check core "shapers/*.rs" ringing recording analyses live findings result decisions
+check core "ringing/*.rs" recording analyses live findings result decisions
+check core "recording/*.rs" analyses live findings result decisions
+check core "live.rs" analyses findings result decisions
+check core "analyses/*.rs" live findings result decisions
+check core "findings/*.rs" live result decisions
+check core "result.rs" decisions
+# The decisions are made from stored results: they never read a recording
+check core "decisions/*.rs" recording live findings result
 
 # The check of the lines only knows the planner: it must not trust the code that writes the lines
 talking="follow host journal recorder session printer events run propose"

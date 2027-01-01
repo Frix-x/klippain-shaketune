@@ -4,16 +4,18 @@ pub mod numeric;
 mod peaks;
 mod welch;
 
-pub use peaks::{PeakDetection, Resonance, Zone, detect_peaks, find_resonance, identify_low_energy_zones};
+pub use peaks::{
+    PeakDetection, Resonance, Zone, detect_peaks, find_resonance, identify_low_energy_zones, refine_top, separate_tops,
+};
 pub use welch::{Spectrum, Welch, sample_rate, window_size};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 /// Time in seconds, then accelerations on X, Y and Z in mm/s²
 pub type Sample = [f64; 4];
 
 /// Regularly spaced values, such as the frequencies of a spectrum, stored without their list
-#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Grid {
     pub start: f64,
     pub step: f64,

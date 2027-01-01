@@ -18,7 +18,7 @@ PARTS = {
     'tools': r'tools/|tests/tools/|pyproject\.toml$|.*\.py$',
     'documents': r'docs/|.*\.md$',
     'references': r'tools/(references|compare|v7)\.py$|core/crates/core/tests/references/',
-    'dist': r'tools/(dist|notices)\.py$|core/Cargo\.|core/\.cargo/|core/rust-toolchain\.toml$',
+    'dist': r'tools/(dist|notices)\.py$|core/Cargo\.|core/\.cargo/|core/crates/wasm/|core/rust-toolchain\.toml$',
     'dependencies': r'core/Cargo\.lock$|core/deny\.toml$',
 }
 # A change of the checks themselves can break any of them

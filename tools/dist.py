@@ -2,7 +2,7 @@
 
     python3 tools/dist.py --version 8.0.0 [--output dist] [--reuse <dist folder of the previous release>]
 
-It needs rustup. Nothing is built when the previous release was made from the same files of core/: its programs are
+It needs rustup and Node.js. Nothing is built when the previous release was made from the same files of core/: its programs are
 copied, so that they only change when the core changes.
 
     bin/<aarch64|armv7|x86_64>/shaketune    the program, for each processor
@@ -90,6 +90,8 @@ def build_wasm(output):
     module = CORE / 'target' / WASM_TARGET / 'release/shaketune_wasm.wasm'
     smaller = ('--remove-name-section', '--remove-producers-section')
     run(find_wasm_bindgen(), '--target', 'web', *smaller, '--out-dir', output / 'wasm', module)
+    # The module is used as the page does before it is delivered
+    run('node', CORE / 'crates/wasm/tests/page.mjs', output / 'wasm')
     for path in (output / 'wasm').glob('*.wasm'):
         # Without the time of the compression, the same file always gives the same .gz
         Path(f'{path}.gz').write_bytes(gzip.compress(path.read_bytes(), mtime=0))

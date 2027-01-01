@@ -8,29 +8,27 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::Error;
-use crate::analyses::{self, Data, Parameters};
+use crate::analyses::{self, Data, Parameters, SCHEMAS};
 use crate::findings::{self, Finding};
 use crate::recording::{Context, FORMAT, Quality, Recording, Warning};
 
-/// To increase when a field is removed or changes its meaning. Adding a field does not change it
-pub const SCHEMA: u32 = 1;
-
 /// What this version reads and writes, for a page that was not released with it
-#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Version {
     pub core_version: &'static str,
-    /// Schema of the results
-    pub schema: u32,
+    /// Schema of the results of each test
+    pub schemas: BTreeMap<&'static str, u32>,
     /// Newest format of the recordings that can be read
     pub recording_format: u32,
 }
 
 pub fn version() -> Version {
-    Version { core_version: env!("CARGO_PKG_VERSION"), schema: SCHEMA, recording_format: FORMAT }
+    Version { core_version: env!("CARGO_PKG_VERSION"), schemas: SCHEMAS.into(), recording_format: FORMAT }
 }
 
 #[derive(Clone, Debug, Serialize)]
 pub struct Report {
+    /// Schema of the results of this test
     pub schema: u32,
     pub core_version: &'static str,
     pub context: Context,
@@ -55,7 +53,7 @@ pub fn analyze(content: impl Read, parameters: Parameters) -> Result<Report, Err
     let data = analyses::compute(&mut recording, &parameters)?;
     let (findings, checks_run) = findings::run(&findings::Input { context: &recording.context, data: &data });
     Ok(Report {
-        schema: SCHEMA,
+        schema: SCHEMAS.iter().find(|(kind, _)| *kind == data.kind()).map_or(0, |(_, schema)| *schema),
         core_version: env!("CARGO_PKG_VERSION"),
         truncated: recording.is_truncated(),
         quality: recording.quality,

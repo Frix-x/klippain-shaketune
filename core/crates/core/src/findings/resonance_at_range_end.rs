@@ -22,6 +22,7 @@ fn check(input: &Input) -> Check {
         id: DETECTOR.id,
         severity: Severity::Warning,
         confidence: Confidence::High,
+        subject: None,
         values: [("freq", data.main_resonance), ("max_freq", last_freq)].into(),
         marks: vec![Mark { panel: "spectrum", from: limit, to: last_freq }],
     })

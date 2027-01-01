@@ -242,7 +242,7 @@ dependencies = [
 
 [[package]]
 name = "shaketune-cli"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "miniz_oxide",
  "ruzstd",
@@ -255,7 +255,7 @@ dependencies = [
 
 [[package]]
 name = "shaketune-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "miniz_oxide",
  "realfft",
@@ -266,7 +266,7 @@ dependencies = [
 
 [[package]]
 name = "shaketune-runner"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "miniz_oxide",
  "serde",
@@ -276,9 +276,10 @@ dependencies = [
 
 [[package]]
 name = "shaketune-wasm"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "js-sys",
+ "serde",
  "serde_json",
  "shaketune-core",
  "wasm-bindgen",

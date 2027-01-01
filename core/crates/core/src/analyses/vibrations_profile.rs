@@ -12,13 +12,13 @@ use crate::dsp::{
     Grid, PeakDetection, Resonance, Spectrum, Welch, Zone, detect_peaks, find_resonance, identify_low_energy_zones,
     sample_rate, window_size,
 };
+use crate::limits::{NOISY_SPEED_DISTANCE, QUIET_ZONE_MIN_WIDTH};
 use crate::recording::{Measurement, Recording, Subject};
 
 const PEAKS_DETECTION_THRESHOLD: f64 = 0.05; // relative to the highest value
 const PEAKS_RELATIVE_HEIGHT: f64 = 0.04;
 const SPEEDS_VALLEY_DETECTION_THRESHOLD: f64 = 0.7; // lower is more sensitive
 const ANGLES_VALLEY_DETECTION_THRESHOLD: f64 = 1.1; // lower is more sensitive
-const SPEEDS_AROUND_PEAK_DELETION: f64 = 3.0; // mm/s removed on each side of a peak
 const MIN_MOTOR_RESONANCE: f64 = 30.0; // Hz
 const ANGLES_COUNT: usize = 720;
 const SPEEDS_PER_MEASURED_SPEED: usize = 6;
@@ -49,8 +49,14 @@ pub struct Data {
     pub speeds: Grid,
     /// Directions of the movements, in degrees
     pub angles: Grid,
-    /// Vibration energy for each direction then each speed
+    /// Vibration energy for each direction then each speed. It is not stored: `energies_map` makes it again from
+    /// `motor_energies`
+    #[serde(skip)]
     pub energies: Map,
+    /// What was measured in the direction of each motor, which is all that the energies come from
+    pub motor_energies: [MotorEnergies; 2],
+    /// True when both motors do the same work, on diagonal belts: they are then expected to vibrate in the same way
+    pub motors_on_diagonals: bool,
     pub angle_profiles: Vec<AngleProfile>,
     /// Energy in each direction for all the speeds together
     #[serde(serialize_with = "compact::curve")]
@@ -60,6 +66,10 @@ pub struct Data {
     pub speed_peaks: Vec<usize>,
     /// Best speeds, given by their positions in `speeds`
     pub good_speeds: Vec<Zone>,
+    /// Ranges of speeds, in mm/s, that are quiet and wide enough to aim at, from the slowest
+    pub quiet_speeds: Vec<[f64; 2]>,
+    /// Speeds to avoid, in mm/s
+    pub noisy_speeds: Vec<f64>,
     /// Best directions, given by their positions in `angles`
     pub good_angles: Vec<Zone>,
     /// Similarity of the vibrations of both motors, in percent
@@ -160,7 +170,9 @@ pub fn compute(recording: &mut Recording, parameters: &Parameters) -> Result<Dat
     }
 
     let angles = Grid::between(0.0, 360.0, ANGLES_COUNT);
-    let (speeds, energies) = project_energies(&spectra, motors, &angles.values())?;
+    let motor_energies = motor_angles.map(|angle| MotorEnergies::new(&spectra, angle));
+    let speeds = measured_speeds(&spectra)?;
+    let energies = project_energies(&motor_energies, motors, &speeds, &angles);
     let angles_energy = compute_angles_energy(&energies);
     let speeds_energy = compute_speeds_energy(&energies);
     let highest = max(&speeds_energy.vibration_metric);
@@ -179,11 +191,16 @@ pub fn compute(recording: &mut Recording, parameters: &Parameters) -> Result<Dat
     };
     let speed_peaks = detect_peaks(&speeds_energy.vibration_metric, &detection);
     let quiet_speeds = identify_low_energy_zones(&speeds_energy.vibration_metric, SPEEDS_VALLEY_DETECTION_THRESHOLD);
-    let deletion_range = (SPEEDS_AROUND_PEAK_DELETION / speeds.step) as usize;
+    let deletion_range = (NOISY_SPEED_DISTANCE / speeds.step) as usize;
+    let good_speeds = exclude_peaks(quiet_speeds, &speed_peaks, deletion_range);
 
     Ok(Data {
         only_steady_speeds,
-        good_speeds: exclude_peaks(quiet_speeds, &speed_peaks, deletion_range),
+        quiet_speeds: wide_zones(&good_speeds, &speeds),
+        noisy_speeds: speed_peaks.iter().map(|&peak| speeds.value(peak)).collect(),
+        good_speeds,
+        motor_energies,
+        motors_on_diagonals: matches!(motors, Motors::CoreXy),
         good_angles: identify_low_energy_zones(&angles_energy, ANGLES_VALLEY_DETECTION_THRESHOLD),
         symmetry: compute_symmetry(&energies, motor_angles),
         has_low_frequency_vibrations: motor_resonance
@@ -262,42 +279,57 @@ fn compute_steady_spectrum(measurement: &Measurement, periods: &[[f64; 2]]) -> R
     check_spectrum(&measurement.name, spectrum.ok_or_else(|| Error::NoSteadySamples(measurement.name.clone()))?)
 }
 
-/// Estimate the energy in all the directions from the ones where only one motor is moving. Return the speeds and, for
-/// each angle, the energy at each speed
-fn project_energies(spectra: &[SpeedSpectrum], motors: Motors, angles: &[f64]) -> Result<(Grid, Vec<Vec<f64>>), Error> {
+/// The speeds of the graphs: several ones between each pair of the measured ones
+fn measured_speeds(spectra: &[SpeedSpectrum]) -> Result<Grid, Error> {
     let mut measured_speeds: Vec<f64> = spectra.iter().map(|spectrum| spectrum.speed).collect();
     measured_speeds.sort_by(f64::total_cmp);
     measured_speeds.dedup();
     let [slowest, .., fastest] = measured_speeds[..] else {
         return Err(Error::NotEnoughSpeeds);
     };
-    let speeds = Grid::between(slowest, fastest, measured_speeds.len() * SPEEDS_PER_MEASURED_SPEED);
+    Ok(Grid::between(slowest, fastest, measured_speeds.len() * SPEEDS_PER_MEASURED_SPEED))
+}
 
-    let curves = motors.angles().map(|angle| MotorCurve::new(spectra, angle));
-    let energies = angles
-        .iter()
-        .map(|&angle| {
-            let motor_speeds = motors.speeds(angle);
-            let energy = |&speed: &f64| {
-                curves.iter().zip(motor_speeds).map(|(curve, factor)| curve.energy(factor * speed)).sum()
-            };
-            speeds.values().iter().map(energy).collect()
-        })
-        .collect();
-    Ok((speeds, energies))
+/// Estimate the energy in all the directions from the ones where only one motor is moving: for each angle, the energy
+/// at each speed
+fn project_energies(curves: &[MotorEnergies; 2], motors: Motors, speeds: &Grid, angles: &Grid) -> Vec<Vec<f64>> {
+    let speeds = speeds.values();
+    let project = |angle: f64| {
+        let motor_speeds = motors.speeds(angle);
+        let energy =
+            |&speed: &f64| curves.iter().zip(motor_speeds).map(|(curve, factor)| curve.energy(factor * speed)).sum();
+        speeds.iter().map(energy).collect()
+    };
+    angles.values().into_iter().map(project).collect()
+}
+
+/// The energies of a result for each direction then each speed, which it does not store
+pub fn energies_map(curves: &[MotorEnergies; 2], speeds: &Grid, angles: &Grid) -> Result<Vec<Vec<f64>>, Error> {
+    let motors = [Motors::Cartesian, Motors::CoreXy]
+        .into_iter()
+        .find(|motors| motors.angles() == curves.each_ref().map(|curve| curve.angle));
+    let has_curves = curves.iter().all(|curve| !curve.speeds.is_empty() && curve.speeds.len() == curve.energies.len());
+    match motors {
+        Some(motors) if has_curves => Ok(project_energies(curves, motors, speeds, angles)),
+        _ => Err(Error::InvalidParameter("motor_energies".to_string())),
+    }
 }
 
 /// Energy of a motor at the speeds that were measured in its direction
-struct MotorCurve {
-    speeds: Vec<f64>,
-    energies: Vec<f64>,
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct MotorEnergies {
+    /// Direction where only this motor moves, in degrees
+    pub angle: f64,
+    pub speeds: Vec<f64>,
+    pub energies: Vec<f64>,
 }
 
-impl MotorCurve {
+impl MotorEnergies {
     fn new(spectra: &[SpeedSpectrum], angle: f64) -> Self {
         let mut measured: Vec<&SpeedSpectrum> = spectra.iter().filter(|spectrum| spectrum.angle == angle).collect();
         measured.sort_by(|a, b| a.speed.total_cmp(&b.speed));
         Self {
+            angle,
             speeds: measured.iter().map(|spectrum| spectrum.speed).collect(),
             energies: measured.iter().map(|spectrum| spectrum.energy).collect(),
         }
@@ -434,6 +466,15 @@ fn exclude_peaks(zones: Vec<Zone>, peaks: &[usize], deletion_range: usize) -> Ve
     }
     merged.sort_by(|a, b| a.energy.total_cmp(&b.energy));
     merged
+}
+
+/// The zones that are wide enough to aim at, as ranges of speeds from the slowest
+fn wide_zones(zones: &[Zone], speeds: &Grid) -> Vec<[f64; 2]> {
+    let mut ranges: Vec<[f64; 2]> =
+        zones.iter().map(|zone| [speeds.value(zone.start), speeds.value(zone.end)]).collect();
+    ranges.retain(|[start, end]| end - start > QUIET_ZONE_MIN_WIDTH);
+    ranges.sort_by(|a, b| a[0].total_cmp(&b[0]));
+    ranges
 }
 
 /// Compare the quarters of the energies on each side of the direction that is between both motors

@@ -221,14 +221,21 @@ pub fn create_samples(description: &Description) -> Vec<Sample> {
 
 /// A recording in the format of version 8, as it is sent during a test
 pub fn write_stream(context: &Value, descriptions: &[Description]) -> Vec<u8> {
+    let measurements: Vec<_> =
+        descriptions.iter().map(|description| (description, create_samples(description))).collect();
+    write_measurements(context, &measurements)
+}
+
+/// The same recording, with samples that are not the ones of the descriptions
+pub fn write_measurements(context: &Value, measurements: &[(&Description, Vec<Sample>)]) -> Vec<u8> {
     let mut content = Vec::new();
     write_chunk(&mut content, json!({ "chunk": "start", "format": 2, "context": context }), &[]);
-    for description in descriptions {
+    for (description, samples) in measurements {
         let Description { name, subject, rate, .. } = description;
         let header = json!({ "chunk": "measurement", "name": name, "subject": subject, "nominal_rate": rate });
         write_chunk(&mut content, header, &[]);
         let mut compressor = CompressorOxide::default();
-        for batch in create_samples(description).chunks(LIVE_BATCH) {
+        for batch in samples.chunks(LIVE_BATCH) {
             let data = compress_batch(&mut compressor, &encode_samples(batch));
             write_chunk(&mut content, json!({ "chunk": "samples", "count": batch.len() }), &data);
         }

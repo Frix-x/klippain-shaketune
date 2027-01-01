@@ -18,11 +18,12 @@ def test_the_core_is_checked_with_the_pages_of_its_detectors():
 
 def test_the_moves_of_the_runner_are_checked_in_the_planners_of_the_hosts():
     assert changed('core/crates/runner/src/moves/sweep.rs') == {'core', 'host'}
-    assert changed('tests/host/test_moves.py') == {'host'}
+    assert changed('tests/host/test_moves.py') == {'host', 'tools'}
 
 
 def test_the_files_that_decide_a_build_need_the_build():
     assert changed('core/Cargo.lock') == {'core', 'dist', 'dependencies'}
+    assert changed('core/crates/wasm/tests/page.mjs') == {'core', 'dist'}
     assert changed('tools/dist.py') == {'tools', 'dist', 'installer'}
     assert changed('core/crates/core/tests/references/cases.json') == {'core', 'references'}
 

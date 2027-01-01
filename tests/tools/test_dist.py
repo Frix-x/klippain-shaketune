@@ -11,7 +11,7 @@ def make_dist(folder, sources):
     (folder / 'bin/armv7/shaketune').write_bytes(b'program')
     (folder / 'wasm/shaketune_wasm.js').write_text('module')
     (folder / 'THIRD-PARTY.md').write_text('licences')
-    core = {'sources': sources, 'core_version': '1.2.3', 'schema': 1, 'recording_format': 2}
+    core = {'sources': sources, 'core_version': '1.2.3', 'schemas': {'belts': 1}, 'recording_format': 2}
     dist.write_manifest(folder, '8.0.0', core)
     return core
 

@@ -35,7 +35,7 @@ Pull requests target `next`. `beta` and `stable` are made by the release; `main`
 ## Rules
 
 1. **Nothing of ours runs inside Klipper.**
-2. **The core decides.** A number that can change a word, a sign, an advice or a stored value lives in the core.
+2. **The core decides.** A number that can change a word, a sign, an advice or a stored value lives in the core, in `limits.rs`.
 3. **No sentence in the core.** A finding is an identifier and numbers; its sentence is in `docs/issues/`.
 4. **No version of Shake&Tune in the core**, and no file of `docs/` included in it: the programs must only change when `core/` changes. Increase `version` in `core/Cargo.toml` when you change what the core computes, reads or writes.
 5. **Never remove** the reading of an old file.
@@ -56,7 +56,15 @@ Steps 2 to 4 need Rust; a maintainer can write them from a good step 1 and a rec
 
 ### A value in a result
 1. The field in `core/crates/core/src/analyses/<test>.rs`.
-2. `cargo test` tells you to replace `tests/references/schema.json`. A new field is free; removing one or changing its meaning increases `SCHEMA` in `result.rs`.
+2. `cargo test` tells you to replace `tests/references/schema.json`. A new field is free; removing one or changing its meaning increases the schema of this test in `SCHEMAS`, in `analyses/mod.rs`.
+
+### A limit (a number that decides something)
+One line in `core/crates/core/src/limits.rs`: its reason, its name, its value, its unit, and `guess` when no host gives it and it was not measured on several printers. The code uses the constant, and the page receives the list for its help.
+
+### A word or an advice that depends on settings
+1. A function in `core/crates/core/src/decisions/`. It takes parts of the stored results, under the same names, and numbers; it returns numbers and identifiers.
+2. Its function in `core/crates/wasm/src/lib.rs`, and its types in `types.d.ts` beside it.
+3. A test with a known answer in `tests/decisions.rs`, and a line in `crates/wasm/tests/page.mjs`, which uses the built module as the page does.
 
 ### A shaper that a new host version adds or changes
 1. `core/crates/core/src/shapers/<host>.rs`: add the row, or a new set when existing shapers changed.
@@ -78,8 +86,9 @@ Say in the pull request what you could not try on a printer. The checks prove th
 
 | Where | What | Time |
 |---|---|---|
-| `core/` | Known answers, equality with version 7.1, format of the results, cut and hostile files | 2 minutes |
+| `core/` | Known answers, equality with version 7.1, format of the results, cut and hostile files, the ringing against the prototype of the page | 2 minutes |
 | `core/crates/runner/` | Each rule of the check of the lines with lines that break it; every movement with random and hostile values; a test from start to end against a fake host: refusals, stop, errors, restore | 1 minute |
+| `core/crates/wasm/tests/page.mjs` | The built WebAssembly module used as the page does, in Node.js. `tools/dist.py` runs it | seconds |
 | `tests/host/` | The moves of every test in the real planners of Klipper and Kalico, no hardware. Needs `cargo build --release -p shaketune-cli` | seconds |
 | `tests/tools/` | The scripts of `tools/` | seconds |
 | `tests/installer/` | Every way forward and back on a complete printer in a temporary home; a failure and a kill at each step | 2 minutes |

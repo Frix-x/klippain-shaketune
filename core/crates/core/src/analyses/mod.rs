@@ -2,9 +2,11 @@
 //! below are the list of the tests: the compiler then shows every place that must know a new one.
 
 pub mod axes_map;
+pub mod axis_peaks;
 pub mod belts;
 pub mod input_shaper;
 pub mod static_frequency;
+pub mod tone;
 pub mod vibrations_profile;
 
 use std::collections::BTreeMap;
@@ -16,6 +18,15 @@ use crate::Error;
 use crate::dsp::numeric::max;
 use crate::dsp::{Grid, Sample, Spectrum, Welch, sample_rate, window_size};
 use crate::recording::{Measurement, Recording};
+
+/// How sure an observation is. This says nothing about its cause
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Confidence {
+    High,
+    Medium,
+    Low,
+}
 
 /// What to compute, and how
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -50,10 +61,26 @@ pub fn compute(recording: &mut Recording, parameters: &Parameters) -> Result<Dat
     })
 }
 
+/// The schema of the results of each test, by the name of the test. The one of a test increases when a field of its
+/// result is removed or changes its meaning; adding a field does not change it
+pub const SCHEMAS: [(&str, u32); 5] =
+    [("axes_map", 1), ("belts", 1), ("input_shaper", 1), ("static_frequency", 1), ("vibrations_profile", 2)];
+
 /// Main values of a result, kept in the history
 pub type Summary = BTreeMap<&'static str, f64>;
 
 impl Data {
+    /// Name of the test, as in the parameters and in the result
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Data::AxesMap(_) => "axes_map",
+            Data::Belts(_) => "belts",
+            Data::InputShaper(_) => "input_shaper",
+            Data::StaticFrequency(_) => "static_frequency",
+            Data::VibrationsProfile(_) => "vibrations_profile",
+        }
+    }
+
     pub fn summary(&self) -> Summary {
         match self {
             Data::AxesMap(data) => data.summary(),

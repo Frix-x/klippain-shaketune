@@ -7,6 +7,10 @@ use crate::Error;
 use crate::compact;
 use crate::dsp::numeric::{interp_all, max};
 use crate::dsp::{Grid, PeakDetection, detect_peaks};
+use crate::limits::{
+    BELTS_ACCEPTABLE, BELTS_EXCELLENT, BELTS_GOOD, BELTS_LIKELY_PROBLEM, BELTS_POSSIBLE_PROBLEM, BELTS_SAME_STRENGTH,
+    BELTS_TOO_WEAK,
+};
 use crate::recording::{Belt, Measurement, Recording, Subject};
 
 const GRAPH_POINTS: usize = 500;
@@ -19,8 +23,6 @@ const EXPECTED_PEAKS: usize = 2;
 const EXTRA_PEAK_PENALTY: f64 = 15.0;
 /// Score lost when a peak as high as the main one is only on one belt
 const PEAK_MISMATCH_PENALTY: f64 = 20.0;
-/// Amplitude ratio under which the difference between the belts is not significant
-const SAME_STRENGTH_RATIO: f64 = 1.1;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -42,6 +44,8 @@ pub struct Data {
     pub belts: [BeltSpectrum; 2],
     /// Same peaks on both belts, in the order of their frequencies
     pub paired_peaks: Vec<PeakPair>,
+    /// Where both belts are under this value, they are too weak to be compared
+    pub weak_threshold: f64,
     /// Missing when the belts are not expected to be similar with this kinematics
     pub comparison: Option<Comparison>,
 }
@@ -127,7 +131,7 @@ pub fn compute(recording: &mut Recording, parameters: &Parameters) -> Result<Dat
         Some("corexy" | "limited_corexy" | "corexz" | "limited_corexz")
     );
     let comparison = is_symmetric.then(|| compare(&belts, mismatch, highest));
-    Ok(Data { freqs, belts, paired_peaks, comparison })
+    Ok(Data { freqs, belts, paired_peaks, weak_threshold: BELTS_TOO_WEAK * highest, comparison })
 }
 
 fn analyze_belt(measurement: &Measurement, max_freq: f64) -> Result<BeltSpectrum, Error> {
@@ -231,7 +235,7 @@ fn compare(belts: &[BeltSpectrum; 2], mismatch: f64, highest: f64) -> Comparison
         overlap,
         mismatch,
         strength_ratio,
-        stronger_belt: (strength_ratio >= SAME_STRENGTH_RATIO).then_some(strongest.belt),
+        stronger_belt: (strength_ratio >= BELTS_SAME_STRENGTH).then_some(strongest.belt),
         good_zone: GoodZone { height: 0.35 * highest, decay: 0.6 * highest },
     }
 }
@@ -246,11 +250,11 @@ fn extra_peaks(belt: &BeltSpectrum) -> f64 {
 
 fn score_level(score: f64) -> ScoreLevel {
     match score {
-        score if score > 90.0 => ScoreLevel::Excellent,
-        score if score > 80.0 => ScoreLevel::Good,
-        score if score > 65.0 => ScoreLevel::Acceptable,
-        score if score > 45.0 => ScoreLevel::PossibleProblem,
-        score if score > 25.0 => ScoreLevel::LikelyProblem,
+        score if score > BELTS_EXCELLENT => ScoreLevel::Excellent,
+        score if score > BELTS_GOOD => ScoreLevel::Good,
+        score if score > BELTS_ACCEPTABLE => ScoreLevel::Acceptable,
+        score if score > BELTS_POSSIBLE_PROBLEM => ScoreLevel::PossibleProblem,
+        score if score > BELTS_LIKELY_PROBLEM => ScoreLevel::LikelyProblem,
         _ => ScoreLevel::ProblemDetected,
     }
 }

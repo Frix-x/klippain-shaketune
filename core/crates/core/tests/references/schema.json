@@ -153,7 +153,8 @@
             "number"
           ]
         }
-      ]
+      ],
+      "weak_threshold": "number"
     },
     "findings": [],
     "parameters": {
@@ -194,8 +195,20 @@
     },
     "core_version": "text",
     "data": {
+      "constant_tone": {
+        "fan": "nothing",
+        "freq": "number",
+        "near_main_peak": "boolean",
+        "ratio": "number"
+      },
       "damping_ratio": "number",
       "detection_threshold": "number",
+      "effect_peaks": [
+        {
+          "freq": "number",
+          "index": "number"
+        }
+      ],
       "effect_threshold": "number",
       "freqs": {
         "len": "number",
@@ -205,6 +218,7 @@
       "host": "text",
       "host_verified": "boolean",
       "kind": "text",
+      "main_peak": "number",
       "main_resonance": "number",
       "peaks": [
         "number"
@@ -228,8 +242,24 @@
           "shaper": "text"
         }
       ],
+      "resonances": {
+        "damping_measured": "boolean",
+        "list": [
+          {
+            "damping_ratio": "number",
+            "freq": "number",
+            "gain": "number",
+            "peak": "number"
+          }
+        ],
+        "origin": "text"
+      },
       "shapers": [
         {
+          "choice": {
+            "against": "nothing",
+            "reason": "text"
+          },
           "filtered_psd": [
             "number"
           ],
@@ -244,6 +274,7 @@
           "response": [
             "number"
           ],
+          "score": "number",
           "smoothing": "number",
           "vibrations": "number"
         }
@@ -277,6 +308,7 @@
           }
         ],
         "severity": "text",
+        "subject": "nothing",
         "values": {
           "freq": "number",
           "max_freq": "number"
@@ -367,7 +399,9 @@
     ]
   },
   "vibrations_profile": {
-    "checks_run": [],
+    "checks_run": [
+      "text"
+    ],
     "context": {
       "host": "text",
       "printer": {},
@@ -398,13 +432,6 @@
       "angles_energy": [
         "number"
       ],
-      "energies": {
-        "columns": "number",
-        "levels": "text",
-        "log_max": "number",
-        "log_min": "number",
-        "rows": "number"
-      },
       "freqs": {
         "len": "number",
         "start": "number",
@@ -429,6 +456,17 @@
       ],
       "has_low_frequency_vibrations": "boolean",
       "kind": "text",
+      "motor_energies": [
+        {
+          "angle": "number",
+          "energies": [
+            "number"
+          ],
+          "speeds": [
+            "number"
+          ]
+        }
+      ],
       "motor_profiles": [
         {
           "angle": "number",
@@ -442,7 +480,16 @@
         "freq": "number",
         "index": "number"
       },
+      "motors_on_diagonals": "boolean",
+      "noisy_speeds": [
+        "number"
+      ],
       "only_steady_speeds": "boolean",
+      "quiet_speeds": [
+        [
+          "number"
+        ]
+      ],
       "speed_peaks": [
         "number"
       ],
