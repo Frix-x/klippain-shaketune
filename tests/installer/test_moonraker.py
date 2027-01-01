@@ -126,7 +126,7 @@ def test_to_version_8_and_back_with_the_real_moonraker(printer):
     info = install.call(printer.sock, 'server.info')
     assert 'shaketune' in info['components'] and info['failed_components'] == []
     assert not [warning for warning in info['warnings'] if 'shaketune' in warning.lower()]
-    assert install.call(printer.sock, 'server.shaketune.propose') == {'version': '8.0.0'}
+    assert install.call(printer.sock, 'server.shaketune.propose')['version'] == '8.0.0'
     assert get(printer, '/server/shaketune/') == 200 and get(printer, '/server/shaketune/propose') == 401
     assert os.path.realpath(printer.klippy / 'extras/shaketune') == str(printer.home / STUB)
 

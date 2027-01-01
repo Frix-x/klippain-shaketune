@@ -60,6 +60,8 @@ const LEAD_ARMED: f64 = 0.6;
 const LEAD_LOW: f64 = 0.35;
 /// Extension of a recording until it is complete
 const UNFINISHED: &str = "partial";
+/// Recordings that are kept of each test, the newest ones: a recording is some megabytes, on a small disk
+const KEPT_RECORDINGS: usize = 3;
 const FRAME_INTERVAL: Duration = Duration::from_millis(330);
 /// Between a position that the host gives and the one that was commanded
 const POSITION_TOLERANCE: f64 = 0.01;
@@ -385,7 +387,10 @@ pub fn run(request: &Request, stop: &Stop, emit: &mut Emit) -> Result<(), Failur
     probe(&mut session, &mut Nobody)?;
 
     let date = timestamp(SystemTime::now());
-    let base = format!("{}_{date}", test.kind());
+    // The tests of two axes are two different tests: their files never take the place of each other
+    let axis = json!(test)["axis"].as_str().map(str::to_string);
+    let name = axis.as_ref().map_or(test.kind().to_string(), |axis| format!("{}_{axis}", test.kind()));
+    let base = format!("{name}_{date}");
     let recording = request.recordings.join(format!("{base}.stdata"));
     let unfinished = recording.with_extension(UNFINISHED);
     let rates = chips.iter().map(|chip| printer.accelerometers.get(chip).and_then(|(rate, _)| *rate)).collect();
@@ -433,12 +438,13 @@ pub fn run(request: &Request, stop: &Stop, emit: &mut Emit) -> Result<(), Failur
     let named = fs::rename(&unfinished, &recording).map_err(file_error(&recording));
     restored?;
     named?;
+    remove_old_recordings(&request.recordings, &name);
 
     status(emit, Progress::Analyzing)?;
     let written = |emit: &mut Emit, event: &Event| emit(event).map_err(|_| Failure::new(Code::OutputError));
     written(emit, &Event::Recording { path: &recording })?;
     let history = request.results.join("history.jsonl");
-    let mut entry = json!({ "date": date, "test": test.kind(), "recording": recording });
+    let mut entry = json!({ "date": date, "test": test.kind(), "axis": axis, "recording": recording });
     append(&history, &entry)?;
 
     let file = File::open(&recording).map_err(file_error(&recording))?;
@@ -457,12 +463,12 @@ pub fn run(request: &Request, stop: &Stop, emit: &mut Emit) -> Result<(), Failur
             serde_json::to_value(warning).ok().and_then(|code| code.as_str().map(str::to_string)).unwrap_or_default();
         written(emit, &Event::Warning { code: &code })?;
     }
-    let (name, version) = sequence.plan.movement;
+    let (movement, version) = sequence.plan.movement;
     entry["result"] = json!(result);
     entry["summary"] = json!(report.summary);
     entry["core_version"] = json!(report.core_version);
     entry["schema"] = json!(report.schema);
-    entry["movement"] = json!({ "name": name, "version": version });
+    entry["movement"] = json!({ "name": movement, "version": version });
     append(&history, &entry)?;
     written(emit, &Event::Result { path: &result, summary: json!(report.summary) })?;
     status(emit, Progress::Done)
@@ -505,6 +511,29 @@ fn align(status: &Value, names: &Names) -> Option<String> {
         .map(|axis| format!(" {}{:.8}", ["X", "Y", "Z"][axis], toolhead[axis]))
         .collect();
     (!words.is_empty()).then(|| format!("{}{words} F{ALIGN_FEEDRATE}", names.of("G1")))
+}
+
+/// Remove the recordings of a test but its newest ones. Only the files that `run` named for this test count: a file
+/// of another name, as the ones of version 7 have, is never removed
+fn remove_old_recordings(folder: &Path, test: &str) {
+    let is_of_test = |path: &PathBuf| {
+        let name = path.file_name().and_then(|name| name.to_str());
+        let date = name.and_then(|name| name.strip_prefix(test)?.strip_prefix('_')?.strip_suffix(".stdata"));
+        date.is_some_and(is_date)
+    };
+    let mut recordings: Vec<PathBuf> =
+        fs::read_dir(folder).into_iter().flatten().flatten().map(|entry| entry.path()).filter(is_of_test).collect();
+    // The date of a recording is in its name
+    recordings.sort();
+    for old in recordings.iter().rev().skip(KEPT_RECORDINGS) {
+        let _ = fs::remove_file(old);
+    }
+}
+
+/// Whether a text is a date as `timestamp` writes it
+fn is_date(text: &str) -> bool {
+    let is_expected = |(index, byte): (usize, u8)| if index == 8 { byte == b'_' } else { byte.is_ascii_digit() };
+    text.len() == 15 && text.bytes().enumerate().all(is_expected)
 }
 
 /// Add a line to the history. A line that was cut by a power loss stays alone on its own line

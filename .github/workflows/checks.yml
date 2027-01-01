@@ -25,6 +25,7 @@ jobs:
       core: ${{ steps.parts.outputs.core }}
       host: ${{ steps.parts.outputs.host }}
       installer: ${{ steps.parts.outputs.installer }}
+      component: ${{ steps.parts.outputs.component }}
       tools: ${{ steps.parts.outputs.tools }}
       documents: ${{ steps.parts.outputs.documents }}
       references: ${{ steps.parts.outputs.references }}
@@ -139,6 +140,47 @@ jobs:
           echo "SHAKETUNE_MOONRAKER_DIR=$GITHUB_WORKSPACE/moonraker" >> "$GITHUB_ENV"
       - run: pytest tests/installer
 
+  # The oldest Moonraker, the oldest Python with the first Moonraker that runs on it, and the newest of both with
+  # the packages that make Moonraker faster, as on most printers
+  component:
+    name: Component (Moonraker ${{ matrix.moonraker }}, Python ${{ matrix.python }})
+    needs: changes
+    if: needs.changes.outputs.component == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { python: '3.11', moonraker: v0.9.0 }
+          - { python: '3.8', moonraker: v0.9.3 }
+          - { python: '3.13', moonraker: master, packages: scripts/moonraker-speedups.txt }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Arksine/moonraker
+          ref: ${{ matrix.moonraker }}
+          path: moonraker
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - run: |
+          sudo apt-get update && sudo apt-get install -y libsodium-dev
+          pip install -r moonraker/scripts/moonraker-requirements.txt pytest
+      - if: matrix.packages
+        run: pip install -r moonraker/${{ matrix.packages }}
+      - name: Build the program that the component starts
+        working-directory: core
+        run: rustup toolchain install --no-self-update && cargo build --locked --release --package shaketune-cli
+      - run: pytest tests/component
+        env:
+          SHAKETUNE_MOONRAKER_DIR: ${{ github.workspace }}/moonraker
+          SHAKETUNE_PROGRAM: ${{ github.workspace }}/core/target/release/shaketune
+
   tools:
     name: Tools
     needs: changes
@@ -232,7 +274,7 @@ jobs:
   # The only check that a branch protection rule has to require
   done:
     name: All checks
-    needs: [changes, core, host, installer, tools, documents, references, dist, dependencies]
+    needs: [changes, core, host, installer, component, tools, documents, references, dist, dependencies]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 1

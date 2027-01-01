@@ -14,7 +14,8 @@ import sys
 PARTS = {
     'core': r'core/|docs/issues/',
     'host': r'tests/host/|klipper_stub/|core/crates/(runner|cli)/',
-    'installer': r'install\.py$|klipper_stub/|tests/installer/|tools/dist\.py$|pyproject\.toml$',
+    'installer': r'install\.py$|klipper_stub/|moonraker_component/|tests/installer/|tools/dist\.py$|pyproject\.toml$',
+    'component': r'moonraker_component/|tests/component/|core/crates/(runner|cli)/|(install|tools/dist)\.py$',
     'tools': r'tools/|tests/tools/|pyproject\.toml$|.*\.py$',
     'documents': r'docs/|.*\.md$',
     'references': r'tools/(references|compare|v7)\.py$|core/crates/core/tests/references/',

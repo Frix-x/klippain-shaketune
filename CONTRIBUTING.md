@@ -13,6 +13,7 @@ Version 8 is being built: the page and the tests on the printer are not here yet
 | G-code in the real planners | Also a checkout of Klipper or Kalico | See "Host tests" below |
 | A script of `tools/` | Python 3.12 or newer, `ruff`, `pytest` | `ruff check`, `ruff format`, `pytest tests/tools` |
 | The installer, or the module for the printers that had version 7 | Python 3.8 or newer, `git`, `ruff`, `pytest` | `pytest tests/installer`; see "Installer tests" below |
+| The Moonraker component | Python 3.8 or newer, a checkout of Moonraker and its requirements, `ruff`, `pytest` | See "Component tests" below |
 
 `rustup` installs the version of Rust that `core/rust-toolchain.toml` names. You never need a printer to open a pull request. Say in it what you could not test.
 
@@ -24,7 +25,9 @@ core/           every computation and every limit (crates/core), a test on a pri
 docs/           what users read
 install.py      the installer
 klipper_stub/   the module that accepts the [shaketune] section of version 7, and does nothing else
+moonraker_component/   what Moonraker loads: it serves the page, starts and stops the program, relays its events
 tests/host/     G-code in the real planners of Klipper and Kalico, and the stub loaded by them
+tests/component/  the component in the real Moonraker
 tests/installer/  the installer on printers built in temporary home folders
 tests/tools/    tests of the scripts
 tools/          scripts: built files, references of the core, checks
@@ -79,6 +82,13 @@ A weekly check compares with the main branch of both hosts.
 
 Its page and its documentation come with the parts that are not here yet.
 
+### A method or a behaviour of the Moonraker component
+1. `moonraker_component/shaketune/`: the methods are in `__init__.py`, the files of the page in `files.py`, what starts the program in `program.py`, and what follows it in `runs.py`. The component knows no test: what a test is belongs to the program.
+2. A test in `tests/component/`, which runs in the real Moonraker. `fake_program.py` plays the program: give it what your case needs.
+3. Its line in section 4 of `ARCHITECTURE.md`, which is what the page relies on.
+
+Read the code of Moonraker 0.9.0 and of its main branch before you use one of its functions: the component must work with both.
+
 ### A change of what moves a printer
 Say in the pull request what you could not try on a printer. The checks prove that the lines stay inside the machine and that the planners of the hosts make the expected moves; they do not reproduce real timing, and the maintainer tries every such change on a printer before a release.
 
@@ -91,6 +101,7 @@ Say in the pull request what you could not try on a printer. The checks prove th
 | `core/crates/wasm/tests/page.mjs` | The built WebAssembly module used as the page does, in Node.js. `tools/dist.py` runs it | seconds |
 | `tests/host/` | The moves of every test in the real planners of Klipper and Kalico, no hardware. Needs `cargo build --release -p shaketune-cli` | seconds |
 | `tests/tools/` | The scripts of `tools/` | seconds |
+| `tests/component/` | The component in the real Moonraker: the files of the page and what is never sent; a test started, stopped, killed, flooding; Moonraker stopped, restarted and killed during a test; a program that is not the released one | 2 minutes |
 | `tests/installer/` | Every way forward and back on a complete printer in a temporary home; a failure and a kill at each step | 2 minutes |
 
 ### Host tests
@@ -106,9 +117,23 @@ SHAKETUNE_HOST_DIR=/tmp/klipper pytest tests/host
 
 The `run_gcode` fixture runs G-code lines in the host and returns the moves that its planner made. These tests do not reproduce real timing.
 
+### Component tests
+
+They run in the real Moonraker, which is started in a temporary folder with its own port: your own Moonraker is never used. They need a checkout of Moonraker, and a Python that has its requirements:
+
+```bash
+git clone https://github.com/Arksine/moonraker /tmp/moonraker
+pip install -r /tmp/moonraker/scripts/moonraker-requirements.txt pytest
+SHAKETUNE_MOONRAKER_DIR=/tmp/moonraker pytest tests/component
+```
+
+Each test builds the folder of a release around the component: a page, built files, and `fake_program.py` in the place of the program. The test gives it what to play in the `test` of `start`: a number of frames, a stop that it ignores, its own death. `test_real_program.py` uses the real program when `SHAKETUNE_PROGRAM` gives its path, after `cargo build --release -p shaketune-cli` in `core/`; no host answers there, so it only proves that the program reads what the component gives it.
+
+The checks run them with Moonraker 0.9.0, with 0.9.3 on Python 3.8, and with the main branch.
+
 ### Installer tests
 
-`pytest tests/installer` needs nothing but git. Each test builds a printer in a temporary home folder: the files of Klipper, Moonraker and version 7, real git repositories, and a stand-in that answers as Moonraker and the host do. Your own home folder is never used, and no test uses the network.
+`pytest tests/installer` needs nothing but git. Each test builds a printer in a temporary home folder: the files of Klipper, Moonraker and version 7, real git repositories with the real component, and a stand-in that answers as Moonraker and the host do. Your own home folder is never used, and no test uses the network.
 
 - `screens/` has what the installer shows in each case. When you change a text, run `pytest tests/installer --write-screens` and read the difference as a user would.
 - A step fails, or the installer is killed, at each point of an installation; the home folder must then be equal, file by file, to the one before.

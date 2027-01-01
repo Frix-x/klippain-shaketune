@@ -8,6 +8,7 @@ target-version = "py39"
 [tool.ruff.per-file-target-version]
 "install.py" = "py38"
 "klipper_stub/*" = "py38"
+"moonraker_component/*" = "py38"
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F", "B"]

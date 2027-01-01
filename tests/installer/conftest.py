@@ -77,7 +77,11 @@ def write(path, text, mode=0o644):
 def release(origin, version):
     """Commit in the repository what a release branch has for the installer, with stand-ins for the built files"""
     shutil.copytree(REPOSITORY / 'klipper_stub', origin / 'klipper_stub', dirs_exist_ok=True)
-    shutil.copytree(HERE / 'data/component', origin / 'moonraker_component/shaketune', dirs_exist_ok=True)
+    ignored = shutil.ignore_patterns('__pycache__')
+    shutil.copytree(
+        REPOSITORY / 'moonraker_component', origin / 'moonraker_component', ignore=ignored, dirs_exist_ok=True
+    )
+    write(origin / 'web/index.html', 'Shake&Tune\n')
     shutil.copy(REPOSITORY / 'install.py', origin / 'install.py')
     for processor in set(install.PROGRAMS.values()):
         write(origin / 'dist/bin' / processor / 'shaketune', '#!/bin/sh\necho \'{"event": "version"}\'\n', 0o755)

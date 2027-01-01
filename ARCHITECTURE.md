@@ -33,7 +33,7 @@ Version 8 is being built. Each part below is marked **here** when it is in this 
 | Core | Rust | Here | Reading recordings, every analysis, every limit that changes a word or an advice, findings, results | Touch files, network or clock; hold a sentence |
 | Program | Rust | Here | The command line of the printer: `propose`, `run`, `restore`, `moves`, `analyze`, `version` | Contain an analysis rule |
 | Runner, in the program | Rust | Here | One test from start to end: the moves, their check, recording, restoring the printer | Contain an analysis rule |
-| Component | Python | Coming | Serving the page; starting and stopping the program; relaying its events | Read a result, compute, know a test |
+| Component | Python | Here: `moonraker_component/` | Serving the page; starting and stopping the program; relaying its events | Read a result, compute, know a test; end a program |
 | Page | JavaScript | Coming. Its interface with the core is here | Screens, graphs, the simulation; the only place where a test is started | Decide a word, a sign or an advice from a number |
 | Installer | Python | Here: `install.py` | Installing, updating, removing, going back to version 7 | Run as root; edit `printer.cfg`; touch the folder of version 7 |
 | Stub | Python | Here: `klipper_stub/` | Answering to the `[shaketune]` section that version 7 left in a `printer.cfg` | Do anything else |
@@ -49,9 +49,11 @@ core/                   Rust workspace
   FORMAT.md             format of the recordings
 docs/                   user documentation; docs/issues/<id>.md, one page per finding
 klipper_stub/           the module that does nothing, for the printers that had version 7
+moonraker_component/    shaketune/, the package that Moonraker loads
 install.py              the installer: one file, standard library only
 tests/
   host/                 G-code run in the real planners of Klipper and Kalico, and the stub loaded by them
+  component/            the component in the real Moonraker, with a stand-in for the program
   installer/            the installer on complete printers in temporary home folders
   tools/                tests of the scripts of tools/
 tools/                  small Python scripts: built files, references, checks
@@ -59,7 +61,7 @@ tools/                  small Python scripts: built files, references, checks
 requirements.txt, system-dependencies.json    empty: Moonraker's update needs them to exist
 ```
 
-Coming, each with the part that needs it: `moonraker_component/`, `web/`, and `dist/` on the branches of the users.
+Coming: `web/`, with the page. `dist/` only exists on the branches of the users.
 
 ## 3. The core
 
@@ -101,17 +103,35 @@ The five tests are `axes_map`, `belts`, `input_shaper`, `static_frequency` and `
 | Recording | `.stdata`: chunks, a JSON line then compressed samples | `core/FORMAT.md` | A new field or kind of chunk is free. `"required": true` or a higher `format` makes older readers refuse with `newer_format`. Files of versions 5 to 8 are read for ever |
 | Result | `.json`: numbers and identifiers, no sentence | `core/crates/core/src/result.rs`; its shape is in `tests/references/schema.json` | One schema number for each test, in `SCHEMAS` of `analyses/mod.rs`. Adding a field is free. Removing one or changing its meaning increases the schema of this test only |
 | Program | `shaketune propose / run / restore / moves / analyze / version`; `stop` on its input | `core/crates/cli` | Same commit as what starts it |
-| Events | One JSON object per line on the output of the program: `status`, `hello`, `measurement`, `frame`, `warning`, `error`, `recording`, `result`, `proposal`, `moves`, `checked` | `core/crates/runner/src/events.rs`, the only description of them | Unknown events and fields are ignored. A frame may be lost: it is the whole spectrum so far |
-| Refusals | A code and values, no sentence | `core/crates/runner/src/error.rs` | A code never changes its meaning |
+| Events | One JSON object per line on the output of the program: `status`, `hello`, `measurement`, `frame`, `warning`, `error`, `recording`, `result`, `proposal`, `moves`, `checked`. The component relays them as they are, and adds `end` | `core/crates/runner/src/events.rs`, the only description of them | Unknown events and fields are ignored. A frame may be lost: it is the whole spectrum so far |
+| Refusals | A code and values, no sentence | `core/crates/runner/src/error.rs`; the five codes of the component are at the top of `moonraker_component/shaketune/__init__.py` | A code never changes its meaning |
 | Host | G-code and the API socket of Klipper and Kalico: `info`, `gcode/script`, `gcode/subscribe_output`, `objects/query` and `subscribe`, `<chip>/dump_<chip>`, `motion_report/dump_trapq` | The hosts; `core/crates/runner/src/host.rs` is the only file that talks to them | We follow the hosts; our G-code runs in their real planners in the checks |
 | Journal | A text file: the G-code that puts the printer back, one command per line. The first one restores the G-code state that the test saved, under a name that a restarted host does not know | `core/crates/runner/src/journal.rs` | |
-| History | `history.jsonl` in the folder of the results: a line when a recording ends, one more when its result exists | `core/crates/runner/src/run.rs` | A reader skips a line that it cannot read |
+| History | `history.jsonl` in the folder of the results: a line when a recording ends, one more when its result exists. `axis` is null for a test of the whole printer | `core/crates/runner/src/run.rs` | A reader skips a line that it cannot read |
 | Finding | `{id, severity, confidence, subject, values, marks}` in a result | `core/crates/core/src/findings` | Its sentence is the `summary:` line of `docs/issues/<id>.md`, filled with `subject` and `values` by what shows it |
 | Page and core | The functions of `core/crates/wasm/src/lib.rs`, typed by `types.d.ts` | `core/crates/wasm` | The page calls nothing else. A new function is free; the inputs are parts of the results, so they follow the schema of their test |
+| Page and Moonraker | The API of Moonraker, with `server.shaketune.*`, `notify_shaketune` and the files under `/server/shaketune/`: below | `moonraker_component/shaketune` | Same commit as the page. From Moonraker 0.9.0 to its main branch |
 | Built files | `dist/manifest.json`: version, what the core reads and writes, SHA-256 of each file | `tools/dist.py` | |
-| Installed files | `~/shaketune` (a clone of one branch), a link in the components of Moonraker, two sections in `moonraker.conf`, and for a printer that had version 7 a link in Klipper | `install.py` | What it expects from the parts that are coming is in section 7 |
+| Installed files | `~/shaketune` (a clone of one branch), a link in the components of Moonraker, two sections in `moonraker.conf`, and for a printer that had version 7 a link in Klipper | `install.py` | What it expects from the other parts is in section 7 |
 
-Coming with its parts: the API between the page and Moonraker.
+### The API of the component
+
+The methods are the ones of Moonraker, on its websocket or as `/server/shaketune/<name>`, with its login.
+
+| Method | What it does | Answer |
+|---|---|---|
+| `server.shaketune.propose` (GET) | Runs `shaketune propose`. During a test the host is left alone: the tests proposed before it are given again | `{version, proposals, error, running, last_run, needs_restore, files}` |
+| `server.shaketune.start` (POST) `{test}` | Starts `shaketune run` with this test, which only the program reads. It answers once the program is started | `{run}`, the id of this run |
+| `server.shaketune.stop` (POST) | Writes `stop` to the program | `{run}`, with `null` when nothing runs |
+| `server.shaketune.restore` (POST) | Starts `shaketune restore` with the journal | `{run}` |
+| `server.shaketune.watch` (POST) | Asks for the `frame` events for the next 30 s | `{seconds}` |
+
+- **`propose`** always answers, also where nothing can run. `version` is the one of `dist/manifest.json` when Moonraker started, so a Moonraker that was not restarted after an update still gives the old one. `proposals` are the `proposal` events of the program. `error` is `null` or `{code, values}`: why the program gave none. `needs_restore` tells that a journal was left and that no program runs. `files` gives where the recordings and the results are, under `/server/files/` of Moonraker.
+- **One program at a time.** `start` and `restore` are refused while one runs. A refusal of the component is an error of Moonraker with the status 409, whose message is a code: `busy`, `not_built` (no `dist/`), `no_program` (none for this processor, or one that does not start), `program_changed` (not the file of the manifest). `propose` gives the last three in `error`, with their values.
+- **`notify_shaketune`**, with `[{run, event}]`: every event of the program as it is, in its order. A `frame` is only sent while somebody asked for them with `watch`. A program that ends with another code than 0 and without an `error` gets one from the component, `program_ended`, whose `exit_code` is negative for the number of a signal. The last event of a run is always `{"event": "end", "exit_code": ...}`, from the component: the program is gone, and another one can start.
+- **`running` and `last_run`** are for a page that arrives later: the program that runs, and the last one that ended since Moonraker started. Each is `null` or `{run, command, test, status, hello, measurement, result, error}`: `command` is `run` or `restore`, and the others are the last event of each name. `running` also has `elapsed`: the seconds since `hello`, or `null` before it.
+- **The files of the page** are sent to anybody, without a login: `/server/shaketune/` is `web/index.html`, and under it every file of `web/`; `core/` is `dist/wasm/`, `docs/` is `docs/`, and `manifest.json` is `dist/manifest.json`, whose version the page compares with the one of `propose`. A file with a `.gz` copy beside it, as the WebAssembly module, is sent compressed to a browser that accepts it. Each answer has `Cache-Control: no-cache` and an `ETag` made of the size and the time of the file, so a browser always asks and an update is seen at once. No path leaves these folders, whatever its `..`, its encoding or its links.
+- **The files of a printer.** The recordings are in `shaketune_recordings` beside the config folder, which the component registers in Moonraker as a root that its clients can only read. The results and `history.jsonl` are in `ShakeTune_results` of the config folder, where version 7 has its own subfolders: nothing of ours touches them. The journal is `misc/shaketune.journal` in the data folder of Moonraker, which only the user of the printer writes: it is G-code that will be sent. It stays after a reboot, and `restore` then drops it, as the host restarted.
 
 ## 5. A test on the printer
 
@@ -129,7 +149,7 @@ Coming with its parts: the API between the page and Moonraker.
 6. Prepare, in one script: save the G-code state, absolute moves, speed factor of 100%, no G-code offset, no minimum cruise ratio, input shaper off, skew correction and bed mesh cleared. Then read back what it changed, and prove the place: the toolhead is still where the moves were computed from, and its G-code position is the one of the machine, which a `G92` or a transformation of the host would change. A resonance test of the host leaves an old G-code position: a line that stays in place corrects it first.
 7. Feed the moves in pieces of a quarter of a second, four of them waiting in the host. Record the samples as they arrive, and send the live spectrum.
 8. Restore, in every case: the wait for the moves already sent and every line of the journal go to the host in one write. Then remove the journal.
-9. Analyze the recording with the core, write the result and the history.
+9. Analyze the recording with the core, write the result and the history. The three newest recordings of each test, and of each axis, are kept, and the older ones removed: only files named as step 5 names them.
 
 **The check of the lines** (`envelope.rs`) reads the final text, follows the position line by line, and knows nothing of the code that wrote the lines. Its rules are at the top of the file: only five commands written as plain numbers, under names that a host reads as one word; every position inside the machine and inside the room that the test announced; every speed and acceleration under the limits, and under the Z limits for what moves along Z; no acceleration above 50,000 mm/s², whatever the test announced; the announced end and duration. It plans the lines as a host does (`planner.rs`) to know their duration, and what it planned is what the program expects from the host.
 
@@ -147,7 +167,13 @@ Coming with its parts: the API between the page and Moonraker.
 
 **When the program dies**, the moves already sent end and the toolhead rests, with the limits of the test. The journal is still there: `shaketune restore` plays it, and a test is refused until then. A host that restarted is back to its config by itself: it does not know the saved state of the first line of the journal, and nothing else is sent.
 
+**Moonraker starts the program, and never ends it.** The component (`moonraker_component/shaketune`) compares the program with its SHA-256 in `dist/manifest.json`, once for each change of the file, then starts it as a plain child process and reads its events. The program stops its test and restores the printer at the line `stop`, at a signal, and when nobody reads its events any more. So a test stops by itself when Moonraker stops, restarts or is killed: the component writes `stop`, waits 10 s for the end, and leaves; systemd sends its signal to the program too; and a Moonraker that died reads nothing. No timeout of the component ends a program: one that waits for a busy host is left to it. When a journal is there and no program runs, `propose` says `needs_restore`, also after a restart of Moonraker. Nothing is restored by itself: the page tells it, and `restore` is a press.
+
+**Moonraker's event loop is never held.** The files of the page, the comparison of the program and its start run in a thread. The events are read as they come; a line that is not a JSON object, or longer than 1 MB, is skipped.
+
 **In the checks**, `tests/host/` runs the lines of `shaketune moves` for every test, on several printers, in the real planner of both hosts, and compares the moves that the planner made with the expected ones. The tests of the runner use a fake host (`core/crates/runner/tests/common`) with a simulated machine: the recordings must give its resonances. It is as unkind as a real one where it matters: a G-code position that is not the one of the toolhead, a state that is only told when it changes, scripts that wait behind a long command, a print that starts.
+
+The component runs in the real Moonraker (`tests/component/`), oldest and newest, with a stand-in for the program that plays its events and can hang, die, flood or stop in the middle of a line; and with the real program, which finds no host there.
 
 These checks do not reproduce real timing. What moves a printer is tried on a printer by the maintainer before a release.
 
@@ -183,15 +209,13 @@ apply()    runs the steps; before each one, writes in a journal how to undo it
 - **At the end**, the host must be ready, Moonraker must run the version of `dist/manifest.json`, the page must answer, and a new `plan()` must be empty.
 - **Refusals**, all before the first change: root; a print that runs or is paused; a host that is not ready; a Moonraker that does not answer, is older than 0.9.0, or cannot restart the services; a processor without a program; a user macro that replaces a command of version 7 with `rename_existing`; a Shake&Tune older than version 5; a module of version 7 that is a real folder.
 
-What the installer expects from the parts that are coming:
+What the installer expects from the other parts:
 
 | From | What |
 |---|---|
 | A release branch | `install.py`, `klipper_stub/`, `moonraker_component/shaketune/` (a folder that Moonraker can load), `dist/manifest.json` and `dist/bin/<processor>/shaketune` |
 | The program | `shaketune version` ends with the code 0 and writes JSON |
-| The component | Loaded for the `[shaketune]` section. `server.shaketune.propose` answers with `{"version": ...}`, the version of `dist/manifest.json`, also on a printer that cannot run a test. `/server/shaketune/` answers without a login |
-
-`tests/installer/data/component` is a component that has only this, for the tests.
+| The component | Loaded for the `[shaketune]` section. `server.shaketune.propose` answers with `version`, the version of `dist/manifest.json`, also on a printer that cannot run a test. `/server/shaketune/` answers without a login |
 
 ## 8. Rules that matter
 

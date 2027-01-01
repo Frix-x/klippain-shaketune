@@ -584,6 +584,56 @@ fn a_test_removes_the_unfinished_recording_of_one_that_was_killed() {
 }
 
 #[test]
+fn a_test_of_an_axis_removes_no_recording_of_the_other_one() {
+    let host = FakeHost::start("kept-axis");
+    let recordings = host.folder.join("recordings");
+    fs::create_dir_all(&recordings).unwrap();
+    let of_x = |hour: u32| format!("static_frequency_x_20260101_{hour}0000.stdata");
+    let of_y = "static_frequency_y_20250101_100000.stdata";
+    for name in [&of_x(10), &of_x(11), &of_x(12), of_y] {
+        fs::write(recordings.join(name), "").unwrap();
+    }
+    let (outcome, _) = run(&host, test("static_frequency", r#"{"axis": "x", "seconds": 2}"#));
+    assert_eq!(code(&outcome), "done", "{outcome:?}");
+    let names = fs::read_dir(&recordings).unwrap().map(|entry| entry.unwrap().file_name().into_string().unwrap());
+    let names: Vec<String> = names.collect();
+    assert!(names.len() == 4 && names.contains(&of_y.to_string()) && !names.contains(&of_x(10)), "{names:?}");
+    let history = fs::read_to_string(host.folder.join("results/history.jsonl")).unwrap();
+    let entry: Value = serde_json::from_str(history.lines().next().unwrap()).unwrap();
+    assert_eq!((&entry["test"], &entry["axis"]), (&json!("static_frequency"), &json!("x")));
+}
+
+#[test]
+fn a_test_keeps_its_three_newest_recordings_and_touches_no_other_file() {
+    let host = FakeHost::start("kept");
+    let recordings = host.folder.join("recordings");
+    fs::create_dir_all(&recordings).unwrap();
+    let old = ["axes_map_20260101_100000.stdata", "axes_map_20260101_110000.stdata"];
+    let kept = [
+        "axes_map_20260101_120000.stdata",
+        "axes_map_20260101_130000.stdata",
+        // Another test, names of version 7, and files that are no recording
+        "belts_20260101_100000.stdata",
+        "axesmap_20260101_100000.stdata",
+        "axes_map_20260101_100000_mine.stdata",
+        "axes_map_20260101_100000.json",
+        "axes_map_2026_0101100000.stdata",
+        "notes.txt",
+    ];
+    for name in old.iter().chain(&kept) {
+        fs::write(recordings.join(name), "").unwrap();
+    }
+    let (outcome, events) = run(&host, test("axes_map", "{}"));
+    assert_eq!(code(&outcome), "done", "{outcome:?}");
+    let mut names: Vec<_> = fs::read_dir(&recordings).unwrap().map(|entry| entry.unwrap().path()).collect();
+    names.sort();
+    let recorded = std::path::PathBuf::from(events.named("recording")[0]["path"].as_str().unwrap());
+    let mut expected: Vec<_> = kept.iter().map(|name| recordings.join(name)).chain([recorded]).collect();
+    expected.sort();
+    assert_eq!(names, expected);
+}
+
+#[test]
 fn a_long_command_before_the_preparation_cannot_leave_the_printer_prepared() {
     let host = FakeHost::start("held");
     let before = settings(&host);

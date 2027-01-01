@@ -37,12 +37,18 @@ core/                     Rust workspace
 docs/                     user documentation; docs/issues/<id>.md, one page per detector
 install.py                the installer: detect() reads, plan() gives the steps as data, apply() runs them with a journal
 klipper_stub/             module of the hosts that only accepts the [shaketune] section of version 7
+moonraker_component/shaketune/   the package that Moonraker loads for the [shaketune] section of moonraker.conf
+  __init__.py             the endpoints, the folders of a printer, and the codes of the refusals of the component
+  files.py                the page, the core for the browser and the documentation, sent without a login
+  program.py              the program of this processor: compared with dist/manifest.json, then started
+  runs.py                 a program that runs: its events as they come, its stop, what is kept of it
 tests/host/               G-code in the real planners of the hosts: conftest.py (run_gcode), moves_recorder.py (host module),
                           test_moves.py (the lines of `shaketune moves` for every test),
                           test_stub.py (loads klipper_stub in a copy of the host)
+tests/component/          real_moonraker.py builds a release and starts the real Moonraker on it; fake_program.py plays
+                          the program, and goes wrong as a test asks
 tests/installer/          conftest.py builds a printer in a temporary home; stand_in/ plays Moonraker and the host
   screens/                what the installer shows in each case, compared by the tests
-  data/component/         a Moonraker component with only what the installer expects from the real one
 tests/tools/              tests of the scripts of tools/
 tools/
   dist.py  notices.py     build dist/: programs, WebAssembly, manifest.json, THIRD-PARTY.md
@@ -71,6 +77,9 @@ tools/
 - **Support both hosts**, in the versions listed in `.github/workflows/checks.yml`. Detect features, not version numbers.
 - **A dependency needs a reason.** The tools only use the standard library of Python.
 - **The installer runs on machines that nobody sees.** One file, standard library only, Python 3.8, never root. It changes nothing before its question, and every change is written in the journal before it is made, with an undo that can run twice. A new step needs its undo, a failure test and a kill test. Its texts are for people who do not know git: short, calm, and they say how to go back.
+- **The component knows no test.** It gives the `test` of the page to the program as it is, and relays the events as they are. It only reads their names: `frame`, and the ones that it keeps for a page that arrives later.
+- **The component never ends a program, and never holds Moonraker.** The program is a plain child process, not one of asyncio, which kills its child processes when Moonraker restarts. It stops at `stop`, at a signal, or when nobody reads its events, and no timeout of ours ends it. What reads a file or starts a process runs in a thread. What waits must be held by something: Moonraker 0.9 keeps no reference to its tasks, and Python then drops a task that only waits for itself.
+- **The component only uses Python 3.8, its standard library and what Moonraker ships.** It must work from Moonraker 0.9.0 to its main branch: read the code of both before using a function of Moonraker.
 - **The stub must never stop a host from starting.** It reads every option, whatever its name, and nothing can leave its callbacks. It must not contain the word that makes Kalico import a module at start (`COMPONENT_HOOK` in its `printer.py`).
 - **Never run the installer on a real home folder** to try something: the tests build a temporary one.
 - **Workflows**: actions are pinned by commit, a job only gets the permissions that it needs, and the logic is in `tools/`, with its tests.
@@ -112,13 +121,27 @@ They do not reproduce real timing. What moves a printer must also be tried on a 
 
 The installer is also tested with the real Moonraker, when its checkout is given and the Python has its requirements: `SHAKETUNE_MOONRAKER_DIR=/tmp/moonraker pytest tests/installer/test_moonraker.py`. The restart of the services needs systemd: it is only proven on a printer.
 
+The component is only tested in the real Moonraker, with the same checkout and Python. Its tests are skipped without them:
+
+```bash
+git clone https://github.com/Arksine/moonraker /tmp/moonraker
+pip install -r /tmp/moonraker/scripts/moonraker-requirements.txt pytest
+SHAKETUNE_MOONRAKER_DIR=/tmp/moonraker pytest tests/component
+# With the real program too, which finds no host there
+SHAKETUNE_PROGRAM=$PWD/core/target/release/shaketune SHAKETUNE_MOONRAKER_DIR=/tmp/moonraker pytest tests/component
+```
+
+Moonraker 0.9.0 itself needs Python 3.10 or newer, or 3.7: it runs on Python 3.8 from 0.9.1. `test_lease.py` waits for a lease to end, and `test_moonraker_stops.py` for Moonraker to leave: a minute each.
+
 References of the core, after a change of a host: `pip install -r <(python3 tools/v7.py)`, then `python3 tools/references.py klipper ~/klipper`, and the same with `kalico ~/kalico`. `python3 tools/compare.py klipper ~/klipper recording.stdata` shows the values of version 7.1 and of the program side by side; it needs `cargo build --release -p shaketune-cli`.
 
 ## Adding or changing things
 
 - **A new type of test:** a file in `analyses/` with `Parameters`, `Data` and `compute`, then one variant in both enums of `analyses/mod.rs`. The compiler shows the other places.
 - **A new movement, or a change of one:** its file in `crates/runner/src/moves/`, with `Parameters`, `propose` and `plan`, and for a new test one variant in `Test` of `moves/mod.rs`. Add a case in `tests/host/test_moves.py` and in `crates/runner/tests/`. Increase the version of the movement when the same parameters give other segments.
-- **A new event or code of refusal:** `events.rs` or `error.rs`. A code never changes its meaning.
+- **A new event or code of refusal:** `events.rs` or `error.rs`. A code never changes its meaning. The component relays a new event by itself; name it in `KEPT` of `runs.py` when a page that arrives later needs the last one.
+- **A new method of the component, or a change of one:** its handler in `moonraker_component/shaketune/__init__.py`, a test in `tests/component/` with what `fake_program.py` must play for it, and its line in section 4 of `ARCHITECTURE.md`. The page changes in the same commit.
+- **A new command of the program that the component starts, or a new field of its request:** `test_real_program.py` must start it with the real program.
 - **A new detector:** a file in `findings/`, a line in `DETECTORS`, and its page `docs/issues/<id>.md`. A test checks that the page exists.
 - **A new limit:** a line in `limits.rs`, with `guess` when no host gives it and it was not measured on several printers.
 - **A new answer for the page:** a function in `decisions/`, its function in `crates/wasm/src/lib.rs` with its types in `types.d.ts`, a known answer in `tests/decisions.rs`, and a line in `crates/wasm/tests/page.mjs`. A whole curve is one call, with arrays.
