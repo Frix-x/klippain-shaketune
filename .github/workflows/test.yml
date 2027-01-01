@@ -86,3 +86,53 @@ jobs:
         run: tests/host/setup_host.sh host
       - name: Run the commands in the host
         run: pytest tests/host -n auto
+
+  core:
+    name: Rust core
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: core
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy --no-self-update
+      - run: rustup default stable
+      - run: rustup target add wasm32-unknown-unknown aarch64-unknown-linux-musl armv7-unknown-linux-musleabihf
+      - run: ./check_layers.sh
+      - run: cargo fmt --all --check
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - run: cargo test --locked --workspace
+      - run: cargo build --locked --release -p shaketune-wasm --target wasm32-unknown-unknown
+      - name: Build the programs of the printers
+        run: |
+          cargo build --locked --release -p shaketune-cli --target aarch64-unknown-linux-musl
+          cargo build --locked --release -p shaketune-cli --target armv7-unknown-linux-musleabihf
+
+  # The committed references are replaced by the results of the current Python code and hosts
+  core-references:
+    name: Rust core equal to Python
+    needs: [core]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with:
+          repository: Klipper3d/klipper
+          path: klipper
+      - uses: actions/checkout@v5
+        with:
+          repository: KalicoCrew/kalico
+          path: kalico
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: pip install -r requirements.txt
+      - run: python core/crates/core/tests/references/generate.py klipper klipper
+      - run: python core/crates/core/tests/references/generate.py kalico kalico
+      - run: cargo test --locked -p shaketune-core --test equality
+        working-directory: core
+      - run: cargo build --locked --release -p shaketune-cli
+        working-directory: core
+      - run: python core/compare.py klipper klipper

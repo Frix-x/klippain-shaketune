@@ -1,0 +1,19 @@
+[package]
+name = "shaketune-core"
+description = "Analysis of the recordings made by Shake&Tune"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+miniz_oxide = "0.8"
+realfft = "3.5"
+ruzstd = "0.9"
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

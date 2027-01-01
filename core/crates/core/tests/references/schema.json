@@ -1,0 +1,491 @@
+{
+  "axes_map": {
+    "checks_run": [],
+    "context": {
+      "host": "text",
+      "printer": {},
+      "sensor": {
+        "overflows": "number"
+      },
+      "shaketune_version": "nothing",
+      "shapers_probe": [],
+      "test": {
+        "max_freq": "number"
+      }
+    },
+    "core_version": "text",
+    "data": {
+      "axes_map": "text",
+      "euler_angles": [
+        "number"
+      ],
+      "extrapolated_axis": "nothing",
+      "gravity": "number",
+      "kind": "text",
+      "movements": [
+        {
+          "accelerations": {
+            "x": [
+              "number"
+            ],
+            "y": [
+              "number"
+            ],
+            "z": [
+              "number"
+            ]
+          },
+          "angle_error": "number",
+          "confidence": "number",
+          "detected_direction": [
+            "number"
+          ],
+          "gravity": "number",
+          "measured_direction": [
+            "number"
+          ],
+          "noise_level": "number",
+          "peak_times": [
+            "number"
+          ],
+          "peak_velocities": [
+            "number"
+          ],
+          "times": {
+            "len": "number",
+            "start": "number",
+            "step": "number"
+          },
+          "velocities": {
+            "x": [
+              "number"
+            ],
+            "y": [
+              "number"
+            ],
+            "z": [
+              "number"
+            ]
+          }
+        }
+      ],
+      "noise": "text",
+      "noise_level": "number",
+      "rotation_matrix": [
+        [
+          "number"
+        ]
+      ],
+      "warnings": []
+    },
+    "findings": [],
+    "parameters": {
+      "accel": "number",
+      "current_axes_map": "nothing",
+      "kind": "text"
+    },
+    "quality": {
+      "lost": "number",
+      "overflows": "number",
+      "total": "number",
+      "unused_measurements": "number"
+    },
+    "schema": "number",
+    "summary": {
+      "gravity": "number",
+      "noise_level": "number"
+    },
+    "truncated": "boolean",
+    "unknown_parameters": [],
+    "warnings": []
+  },
+  "belts": {
+    "checks_run": [],
+    "context": {
+      "host": "text",
+      "printer": {},
+      "sensor": {
+        "overflows": "number"
+      },
+      "shaketune_version": "nothing",
+      "shapers_probe": [],
+      "test": {
+        "max_freq": "number"
+      }
+    },
+    "core_version": "text",
+    "data": {
+      "belts": [
+        {
+          "belt": "text",
+          "peaks": [
+            "number"
+          ],
+          "psd": [
+            "number"
+          ],
+          "unpaired_peaks": []
+        }
+      ],
+      "comparison": {
+        "good_zone": {
+          "decay": "number",
+          "height": "number"
+        },
+        "mismatch": "number",
+        "overlap": "number",
+        "score": "number",
+        "score_level": "text",
+        "strength_ratio": "number",
+        "stronger_belt": "text"
+      },
+      "freqs": {
+        "len": "number",
+        "start": "number",
+        "step": "number"
+      },
+      "kind": "text",
+      "paired_peaks": [
+        {
+          "amplitude_delta": "number",
+          "freq_delta": "number",
+          "positions": [
+            "number"
+          ]
+        }
+      ]
+    },
+    "findings": [],
+    "parameters": {
+      "kind": "text",
+      "kinematics": "text",
+      "max_freq": "number"
+    },
+    "quality": {
+      "lost": "number",
+      "overflows": "number",
+      "total": "number",
+      "unused_measurements": "number"
+    },
+    "schema": "number",
+    "summary": {
+      "belts_score": "number",
+      "belts_strength_ratio": "number"
+    },
+    "truncated": "boolean",
+    "unknown_parameters": [],
+    "warnings": []
+  },
+  "input_shaper": {
+    "checks_run": [
+      "text"
+    ],
+    "context": {
+      "host": "text",
+      "printer": {},
+      "sensor": {
+        "overflows": "number"
+      },
+      "shaketune_version": "nothing",
+      "shapers_probe": [],
+      "test": {
+        "max_freq": "number"
+      }
+    },
+    "core_version": "text",
+    "data": {
+      "damping_ratio": "number",
+      "detection_threshold": "number",
+      "effect_threshold": "number",
+      "freqs": {
+        "len": "number",
+        "start": "number",
+        "step": "number"
+      },
+      "host": "text",
+      "host_verified": "boolean",
+      "kind": "text",
+      "main_resonance": "number",
+      "peaks": [
+        "number"
+      ],
+      "psd_sum": [
+        "number"
+      ],
+      "psd_x": [
+        "number"
+      ],
+      "psd_y": [
+        "number"
+      ],
+      "psd_z": [
+        "number"
+      ],
+      "recommendations": [
+        {
+          "freq": "number",
+          "purpose": "text",
+          "shaper": "text"
+        }
+      ],
+      "shapers": [
+        {
+          "filtered_psd": [
+            "number"
+          ],
+          "freq": "number",
+          "freqs": {
+            "len": "number",
+            "start": "number",
+            "step": "number"
+          },
+          "max_accel": "number",
+          "name": "text",
+          "response": [
+            "number"
+          ],
+          "smoothing": "number",
+          "vibrations": "number"
+        }
+      ],
+      "spectrogram": {
+        "columns": "number",
+        "levels": "text",
+        "log_max": "number",
+        "log_min": "number",
+        "rows": "number"
+      },
+      "subject": {
+        "type": "text",
+        "value": "text"
+      },
+      "times": {
+        "len": "number",
+        "start": "number",
+        "step": "number"
+      }
+    },
+    "findings": [
+      {
+        "confidence": "text",
+        "id": "text",
+        "marks": [
+          {
+            "from": "number",
+            "panel": "text",
+            "to": "number"
+          }
+        ],
+        "severity": "text",
+        "values": {
+          "freq": "number",
+          "max_freq": "number"
+        }
+      }
+    ],
+    "parameters": {
+      "host": "nothing",
+      "kind": "text",
+      "max_freq": "number",
+      "max_smoothing": "nothing",
+      "square_corner_velocity": "number"
+    },
+    "quality": {
+      "lost": "number",
+      "overflows": "number",
+      "total": "number",
+      "unused_measurements": "number"
+    },
+    "schema": "number",
+    "summary": {
+      "damping_ratio": "number",
+      "main_resonance": "number"
+    },
+    "truncated": "boolean",
+    "unknown_parameters": [],
+    "warnings": []
+  },
+  "static_frequency": {
+    "checks_run": [],
+    "context": {
+      "host": "text",
+      "printer": {},
+      "sensor": {
+        "overflows": "number"
+      },
+      "shaketune_version": "nothing",
+      "shapers_probe": [],
+      "test": {
+        "max_freq": "number"
+      }
+    },
+    "core_version": "text",
+    "data": {
+      "energy": [
+        "number"
+      ],
+      "freqs": {
+        "len": "number",
+        "start": "number",
+        "step": "number"
+      },
+      "kind": "text",
+      "spectrogram": {
+        "columns": "number",
+        "levels": "text",
+        "log_max": "number",
+        "log_min": "number",
+        "rows": "number"
+      },
+      "subject": {
+        "type": "text",
+        "value": "text"
+      },
+      "times": {
+        "len": "number",
+        "start": "number",
+        "step": "number"
+      }
+    },
+    "findings": [],
+    "parameters": {
+      "kind": "text",
+      "max_freq": "number"
+    },
+    "quality": {
+      "lost": "number",
+      "overflows": "number",
+      "total": "number",
+      "unused_measurements": "number"
+    },
+    "schema": "number",
+    "summary": {},
+    "truncated": "boolean",
+    "unknown_parameters": [],
+    "warnings": [
+      "text"
+    ]
+  },
+  "vibrations_profile": {
+    "checks_run": [],
+    "context": {
+      "host": "text",
+      "printer": {},
+      "sensor": {
+        "overflows": "number"
+      },
+      "shaketune_version": "nothing",
+      "shapers_probe": [],
+      "test": {
+        "max_freq": "number"
+      }
+    },
+    "core_version": "text",
+    "data": {
+      "angle_profiles": [
+        {
+          "angle": "number",
+          "energies": [
+            "number"
+          ]
+        }
+      ],
+      "angles": {
+        "len": "number",
+        "start": "number",
+        "step": "number"
+      },
+      "angles_energy": [
+        "number"
+      ],
+      "energies": {
+        "columns": "number",
+        "levels": "text",
+        "log_max": "number",
+        "log_min": "number",
+        "rows": "number"
+      },
+      "freqs": {
+        "len": "number",
+        "start": "number",
+        "step": "number"
+      },
+      "global_motor_profile": [
+        "number"
+      ],
+      "good_angles": [
+        {
+          "end": "number",
+          "energy": "number",
+          "start": "number"
+        }
+      ],
+      "good_speeds": [
+        {
+          "end": "number",
+          "energy": "number",
+          "start": "number"
+        }
+      ],
+      "has_low_frequency_vibrations": "boolean",
+      "kind": "text",
+      "motor_profiles": [
+        {
+          "angle": "number",
+          "psd": [
+            "number"
+          ]
+        }
+      ],
+      "motor_resonance": {
+        "damping_ratio": "number",
+        "freq": "number",
+        "index": "number"
+      },
+      "only_steady_speeds": "boolean",
+      "speed_peaks": [
+        "number"
+      ],
+      "speeds": {
+        "len": "number",
+        "start": "number",
+        "step": "number"
+      },
+      "speeds_energy": {
+        "max": [
+          "number"
+        ],
+        "min": [
+          "number"
+        ],
+        "variance": [
+          "number"
+        ],
+        "vibration_metric": [
+          "number"
+        ]
+      },
+      "symmetry": "number"
+    },
+    "findings": [],
+    "parameters": {
+      "kind": "text",
+      "kinematics": "text",
+      "max_freq": "number"
+    },
+    "quality": {
+      "lost": "number",
+      "overflows": "number",
+      "total": "number",
+      "unused_measurements": "number"
+    },
+    "schema": "number",
+    "summary": {
+      "motors_resonance": "number",
+      "motors_symmetry": "number"
+    },
+    "truncated": "boolean",
+    "unknown_parameters": [],
+    "warnings": []
+  }
+}

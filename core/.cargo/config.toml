@@ -1,0 +1,6 @@
+# The linker of Rust makes the static programs of the printers without any other compiler
+[target.aarch64-unknown-linux-musl]
+linker = "rust-lld"
+
+[target.armv7-unknown-linux-musleabihf]
+linker = "rust-lld"

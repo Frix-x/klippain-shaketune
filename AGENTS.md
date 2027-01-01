@@ -42,6 +42,7 @@ shaketune/
     computations/         signal processing, no plotting
     plotters/             matplotlib only, no signal processing
     computation_results.py  dataclasses passed from computations to plotters
+core/                     analysis in Rust for version 8, not used by the plugin yet
 tests/                    unit tests, plus tests/host/ which runs inside a real host
 docs/                     user documentation, one page per command
 install.sh                installer run by users on their printer
@@ -113,6 +114,47 @@ SHAKETUNE_HOST_DIR=/tmp/klipper pytest tests/host -n auto
 ```
 
 These tests do not reproduce real timing. Changes to recording, process handling or movements must also be tested on a printer.
+
+## Rust core
+
+`core/` is the analysis of version 8. The same code runs on the printer, as the `shaketune` program, and in the browser, through WebAssembly. It has no access to files, network or clock.
+
+```
+core/
+  check_layers.sh         fails when a module uses a higher layer
+  compare.py              shows the results of Python and Rust side by side
+  FORMAT.md               format of the recordings of version 8
+  crates/core/src/        layers, from the lowest to the highest. Each one only uses the ones before it
+    dsp/                  signal processing on plain numbers. Welch computes every spectrum
+    shapers/              input shapers and selection rules, one table per host
+    recording/            reads the files and the streams, repairs the samples
+    analyses/  live.rs    one file per type of test, and the spectrum during a test
+    findings/  result.rs  one file per detector, and what is stored
+  crates/core/tests/      equality.rs (same results as Python), choices.rs (deliberate choices that look like mistakes), ...
+  crates/cli/             the program of the printer
+  crates/wasm/            the JavaScript interface
+docs/issues/              one page per detector, included in the core
+```
+
+```bash
+cd core
+./check_layers.sh
+cargo fmt --all
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace           # add "--test equality -- --nocapture" to see the differences with Python
+cargo run --release -p shaketune-cli -- analyze '{"kind": "input_shaper"}' recording.stdata result.json
+cargo build --release -p shaketune-wasm --target wasm32-unknown-unknown
+```
+
+- **Results are numbers and identifiers**, never sentences. A threshold or a zone shown on a graph is a field of the result. Adding a field is free, changing the meaning of one increases `SCHEMA`. `tests/references/schema.json` has the names and types of every field: a test fails when they change, and tells how to update it.
+- **The plugin, the program and the page can have different versions.** `shaketune version` gives what the program reads and writes. An unknown parameter is ignored and named in the result, an unknown chunk of a recording is skipped unless it is required, and an error has a code and values besides its sentence.
+- **A file can come from anyone.** `recording/mod.rs` has the limits of what is read, chosen from the largest real test. A recording whose end is missing gets the `truncated` warning, and the analyses of a sweep refuse it when the sweep is not complete.
+- **Errors, never panics.** A file from a user can contain anything. `unwrap`, `expect` and `panic!` are refused outside of the tests.
+- **Same results as Python.** `tests/references/` has the results of the Python code for synthetic recordings. After a change of the Python analysis or of a host, create them again for both hosts, in an environment with `requirements.txt`: `python core/crates/core/tests/references/generate.py klipper ~/klipper`, then the same with `kalico ~/kalico`.
+- **Compare with Python:** `python core/compare.py klipper ~/klipper recording.stdata` analyzes a recording with both and shows each value side by side. It fails if one of them is different.
+  It needs `requirements.txt` and the program built with `cargo build --release -p shaketune-cli`. Without any recording, the synthetic ones are used.
+- **A new type of test:** a file in `analyses/` with `Parameters`, `Data` and `compute`, then one variant in both enums of `analyses/mod.rs`. The compiler shows the other places.
+- **A new detector:** a file in `findings/`, a line in `DETECTORS`, and its page `docs/issues/<id>.md`.
 
 ## Conventions
 

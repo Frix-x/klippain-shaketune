@@ -1,0 +1,40 @@
+[workspace]
+resolver = "3"
+members = ["crates/core", "crates/cli", "crates/wasm"]
+
+[workspace.package]
+version = "8.0.0-dev"
+edition = "2024"
+rust-version = "1.88"
+license = "GPL-3.0-only"
+repository = "https://github.com/Frix-x/klippain-shaketune"
+publish = false
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+# Without "float_roundtrip", a number read from a file can differ in its last digit
+serde_json = { version = "1", features = ["float_roundtrip"] }
+shaketune-core = { path = "crates/core" }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+dbg_macro = "deny"
+print_stdout = "deny"
+
+# The computations are too slow without optimizations, even for the tests
+[profile.dev]
+opt-level = 2
+
+# Smaller programs, which are also faster in WebAssembly
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
