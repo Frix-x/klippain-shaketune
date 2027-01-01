@@ -1,0 +1,202 @@
+/* The left column: what was found, then the test and its button */
+#left {
+  grid-area: left;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  padding: 8px 14px 0 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.verdict h2 {
+  padding: 6px 2px 8px;
+  font-size: 16.5px;
+}
+.verdict li button {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 0 10px;
+  align-items: center;
+  width: 100%;
+  min-height: 40px;
+  padding: 4px 8px;
+  border-radius: var(--radius);
+  text-align: left;
+}
+.verdict li button:hover {
+  background: var(--raised);
+}
+.verdict li small {
+  grid-column: 2;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--sheet);
+}
+.measure .purpose {
+  margin-top: -6px;
+  color: var(--muted);
+  font-size: var(--text-note);
+}
+.refusal {
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--well);
+  font-size: var(--text-note);
+  color: var(--muted);
+}
+.refusal b {
+  display: block;
+  color: var(--cream);
+}
+.running .step {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 8px;
+  font-weight: 580;
+}
+.running progress {
+  margin-bottom: 8px;
+}
+
+/* What only the user can say of a test */
+.measure form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.choices {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.choices .seg label {
+  flex: 1;
+  cursor: pointer;
+}
+.choices .seg input {
+  position: absolute;
+  opacity: 0;
+}
+.choices .seg span {
+  display: grid;
+  place-items: center;
+  min-width: 40px;
+  min-height: 32px;
+  border-radius: 6px;
+  color: var(--muted);
+  font-weight: 580;
+}
+.choices .seg input:checked + span {
+  background: var(--control);
+  color: var(--cream);
+}
+.choices .seg input:focus-visible + span {
+  outline: 2px solid var(--cream);
+}
+.field {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--text-note);
+}
+.field input {
+  width: 84px;
+  height: 36px;
+  padding: 0 8px;
+  border-radius: var(--radius);
+  background: var(--well);
+  box-shadow: inset 0 0 0 1px var(--control);
+  color: var(--cream);
+  font-weight: 580;
+  text-align: right;
+}
+
+/* The values of a test open under their bar */
+.values {
+  border-top: 1px solid var(--line);
+  font-size: var(--text-note);
+}
+.values summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 38px;
+  color: var(--muted);
+  list-style: none;
+}
+.values summary::-webkit-details-marker {
+  display: none;
+}
+.values summary::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  margin-right: 4px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+  transition: transform var(--quick);
+}
+.values[open] summary::after {
+  transform: rotate(225deg);
+}
+.values summary:hover {
+  color: var(--cream);
+}
+.values::details-content {
+  block-size: 0;
+  overflow: hidden;
+  transition:
+    block-size var(--slide) var(--ease),
+    content-visibility var(--slide) allow-discrete;
+}
+.values[open]::details-content {
+  block-size: auto;
+}
+.values dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 0;
+  border-top: 1px solid var(--line);
+}
+.values dt {
+  color: var(--muted);
+}
+.values dd {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.values .soft {
+  padding: 8px 0 2px;
+  font-size: var(--text-small);
+}
+:root {
+  interpolate-size: allow-keywords;
+}
+@media (max-width: 899px) {
+  #left {
+    padding: 8px 0 0;
+    overflow: visible;
+  }
+  /* The button of the test stays in sight: it comes before what was found */
+  .measure {
+    order: -1;
+  }
+}

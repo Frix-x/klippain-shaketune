@@ -1,0 +1,100 @@
+/* A page of the documentation, beside the graph */
+#doc {
+  grid-area: doc;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  margin-left: 10px;
+  padding: 16px 18px;
+  border-radius: var(--radius-large);
+  background: var(--raised);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  animation: slide-in var(--slide) var(--ease);
+}
+#doc:focus {
+  outline: none;
+}
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+}
+#doc > header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+#doc h2 {
+  padding-top: 6px;
+  font-size: 18px;
+}
+#doc .lead {
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--well);
+  font-weight: 520;
+}
+#doc .line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#doc .line pre {
+  flex: 1;
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: var(--radius);
+  background: var(--well);
+  font:
+    13.5px ui-monospace,
+    monospace;
+  overflow-x: auto;
+  user-select: all;
+}
+#doc .text {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  color: var(--cream);
+}
+#doc .text h2 {
+  padding-top: 10px;
+  font-size: var(--subtitle);
+}
+#doc .text ul {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-left: 18px;
+  list-style: disc;
+}
+#doc .text code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--well);
+  font:
+    13px ui-monospace,
+    monospace;
+}
+#doc .text a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+@media (max-width: 899px) {
+  #doc {
+    margin: 8px 0 0;
+    overflow: visible;
+    animation-name: slide-up;
+  }
+  @keyframes slide-up {
+    from {
+      opacity: 0;
+      transform: translateY(28px);
+    }
+  }
+}

@@ -1,0 +1,77 @@
+/* Every colour and every size of the page. The graphs read their colours here too. */
+@font-face {
+  font-family: Anybody;
+  src: url(../vendor/anybody.woff2) format('woff2');
+  font-weight: 100 900;
+  font-stretch: 50% 150%;
+  font-display: swap;
+  /* Without its signs + and ×, which are too small to read: the font of the system draws them */
+  unicode-range: U+20-2A, U+2C-AF, U+B4-D6, U+D8-1FF, U+2010-201F, U+2026;
+}
+
+:root {
+  color-scheme: dark;
+
+  /* Surfaces, from the back to the front */
+  --ground: #0c0d0f;
+  --sheet: #17181b;
+  --well: #0d0e10;
+  --raised: #1f2125;
+  --control: #33373d;
+  --hover: #434850;
+  --edge: #41454d;
+  --line: #2b2e33;
+  --minor: #1c1e21;
+
+  /* Text */
+  --cream: #fff1e2;
+  --ink: #16171a;
+  --muted: #a9aeb6;
+  --faint: #8f959e;
+
+  /* Meaning */
+  --yellow: #ffe066;
+  --stop: #d8123f;
+  --ok: #6fd6a4;
+
+  /* Measurements: the hue tells which one it is, never if it is good */
+  --ember: #ff8d32;
+  --violet: #c98bf5;
+  --blue: #9fc4ff;
+  --pink: #ef6fc0;
+
+  /* Sizes */
+  --top-height: 52px;
+  --left-width: 300px;
+  --rail-width: 222px;
+  --doc-width: 400px;
+  --gap: 14px;
+  --radius: 8px;
+  --radius-large: 16px;
+
+  --text: 14.5px;
+  --text-small: 12.5px;
+  --text-note: 13.5px;
+  --title: 21px;
+  --subtitle: 15.5px;
+
+  /* Motion */
+  --quick: 160ms;
+  --slide: 280ms;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@media (max-width: 899px) {
+  :root {
+    --top-height: 48px;
+    --gap: 8px;
+    --title: 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --quick: 0ms;
+    --slide: 0ms;
+  }
+}

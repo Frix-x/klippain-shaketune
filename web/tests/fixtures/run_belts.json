@@ -1,0 +1,91 @@
+[
+  {
+    "event": "status",
+    "step": "reading"
+  },
+  {
+    "event": "status",
+    "step": "checking"
+  },
+  {
+    "event": "hello",
+    "host": "klipper",
+    "lines": 3061,
+    "measurements": 2,
+    "seconds": 27.65486418942477,
+    "stop_seconds": 4.0,
+    "test": {
+      "accel_per_hz": 60.0,
+      "accelerometer": "adxl345",
+      "hz_per_sec": 5.0,
+      "kind": "belts",
+      "max_freq": 80.0,
+      "min_freq": 20.0,
+      "place": [
+        150.0,
+        150.0,
+        20.0
+      ],
+      "sweeping_accel": 400.0,
+      "sweeping_period": 1.2
+    }
+  },
+  {
+    "event": "status",
+    "step": "preparing"
+  },
+  {
+    "event": "status",
+    "step": "measuring"
+  },
+  {
+    "count": 2,
+    "event": "measurement",
+    "index": 1,
+    "name": "belt_A",
+    "seconds": 12.02396979146135,
+    "subject": {
+      "type": "belt",
+      "value": "a"
+    }
+  },
+  {
+    "count": 2,
+    "event": "measurement",
+    "index": 2,
+    "name": "belt_B",
+    "seconds": 12.02396979146135,
+    "subject": {
+      "type": "belt",
+      "value": "b"
+    }
+  },
+  {
+    "event": "status",
+    "step": "restoring"
+  },
+  {
+    "event": "status",
+    "step": "restored"
+  },
+  {
+    "event": "status",
+    "step": "analyzing"
+  },
+  {
+    "event": "recording",
+    "path": "/tmp/shaketune-fake-host-3302201-pagefix/recordings/belts_20270101_221016.stdata"
+  },
+  {
+    "event": "result",
+    "path": "/tmp/shaketune-fake-host-3302201-pagefix/results/belts_20270101_221016.json",
+    "summary": {
+      "belts_score": 99.99304343172452,
+      "belts_strength_ratio": 1.0000475928179635
+    }
+  },
+  {
+    "event": "status",
+    "step": "done"
+  }
+]

@@ -28,6 +28,7 @@ jobs:
       component: ${{ steps.parts.outputs.component }}
       tools: ${{ steps.parts.outputs.tools }}
       documents: ${{ steps.parts.outputs.documents }}
+      page: ${{ steps.parts.outputs.page }}
       references: ${{ steps.parts.outputs.references }}
       dist: ${{ steps.parts.outputs.dist }}
       dependencies: ${{ steps.parts.outputs.dependencies }}
@@ -211,6 +212,32 @@ jobs:
           persist-credentials: false
       - run: python3 tools/check_links.py
 
+  # The page with the core that it calls: types, layers, sentences and sources, then its journeys in a browser
+  page:
+    name: Page
+    needs: changes
+    if: needs.changes.outputs.page == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - run: python3 tools/result_types.py --check
+      - run: python3 tools/dist.py --wasm
+      - run: npm ci
+        working-directory: web
+      - run: npm run check
+        working-directory: web
+      - name: Journeys in the browser of the runner, at two sizes
+        run: npm run journeys
+        working-directory: web
+        env:
+          CHROMIUM: google-chrome
+
   # The references are made again with the newest version of the host, and the core must still be equal to them
   references:
     name: Core equal to version 7.1 (${{ matrix.host }})
@@ -274,7 +301,7 @@ jobs:
   # The only check that a branch protection rule has to require
   done:
     name: All checks
-    needs: [changes, core, host, installer, component, tools, documents, references, dist, dependencies]
+    needs: [changes, core, host, installer, component, page, tools, documents, references, dist, dependencies]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 1

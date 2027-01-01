@@ -1,0 +1,81 @@
+[
+  {
+    "event": "status",
+    "step": "reading"
+  },
+  {
+    "event": "status",
+    "step": "checking"
+  },
+  {
+    "event": "hello",
+    "host": "klipper",
+    "lines": 1529,
+    "measurements": 1,
+    "seconds": 13.730472318492646,
+    "stop_seconds": 4.0,
+    "test": {
+      "accel_per_hz": 60.0,
+      "accelerometer": "adxl345",
+      "axis": "y",
+      "hz_per_sec": 5.0,
+      "kind": "input_shaper",
+      "max_freq": 80.0,
+      "min_freq": 20.0,
+      "place": [
+        150.0,
+        150.0,
+        20.0
+      ],
+      "sweeping_accel": 400.0,
+      "sweeping_period": 1.2
+    }
+  },
+  {
+    "event": "status",
+    "step": "preparing"
+  },
+  {
+    "event": "status",
+    "step": "measuring"
+  },
+  {
+    "count": 1,
+    "event": "measurement",
+    "index": 1,
+    "name": "axis_Y",
+    "seconds": 12.02396979146136,
+    "subject": {
+      "type": "axis",
+      "value": "y"
+    }
+  },
+  {
+    "event": "status",
+    "step": "restoring"
+  },
+  {
+    "event": "status",
+    "step": "restored"
+  },
+  {
+    "event": "status",
+    "step": "analyzing"
+  },
+  {
+    "event": "recording",
+    "path": "/tmp/shaketune-fake-host-3302201-pagefix/recordings/input_shaper_20270101_221020.stdata"
+  },
+  {
+    "event": "result",
+    "path": "/tmp/shaketune-fake-host-3302201-pagefix/results/input_shaper_20270101_221020.json",
+    "summary": {
+      "damping_ratio": 0.044252876646774235,
+      "main_resonance": 37.50096850910893
+    }
+  },
+  {
+    "event": "status",
+    "step": "done"
+  }
+]

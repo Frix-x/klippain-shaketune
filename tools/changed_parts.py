@@ -18,6 +18,7 @@ PARTS = {
     'component': r'moonraker_component/|tests/component/|core/crates/(runner|cli)/|(install|tools/dist)\.py$',
     'tools': r'tools/|tests/tools/|pyproject\.toml$|.*\.py$',
     'documents': r'docs/|.*\.md$',
+    'page': r'web/|docs/|core/|tools/(dist|result_types)\.py$',
     'references': r'tools/(references|compare|v7)\.py$|core/crates/core/tests/references/',
     'dist': r'tools/(dist|notices)\.py$|core/Cargo\.|core/\.cargo/|core/crates/wasm/|core/rust-toolchain\.toml$',
     'dependencies': r'core/Cargo\.lock$|core/deny\.toml$',

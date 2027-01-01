@@ -1,0 +1,147 @@
+/* The bar at the top */
+#top {
+  grid-area: top;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.logo {
+  margin-right: 6px;
+  font-size: 20px;
+  font-weight: 720;
+  white-space: nowrap;
+}
+/* The letters get wider towards the middle of the name, as a vibration does */
+.logo i {
+  font-style: normal;
+  font-stretch: 62%;
+}
+.logo i:nth-child(3),
+.logo i:nth-child(9) {
+  font-stretch: 78%;
+}
+.logo i:nth-child(4),
+.logo i:nth-child(8) {
+  font-stretch: 100%;
+}
+.logo i:nth-child(5),
+.logo i:nth-child(7) {
+  font-stretch: 126%;
+}
+.logo i:nth-child(6) {
+  font-stretch: 150%;
+}
+.who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  white-space: nowrap;
+}
+.who b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.who .dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ok);
+}
+/* Green only for a printer that answers and is ready. A file and the demonstration have no dot */
+.who[data-link='connecting'] .dot {
+  background: var(--faint);
+}
+.who[data-link='lost'] .dot,
+.who[data-link='waiting'] .dot {
+  background: var(--yellow);
+}
+.who[data-link='none'] .dot {
+  display: none;
+}
+.demo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 34px;
+  padding: 0 8px;
+  border: 1px dashed var(--control);
+  border-radius: var(--radius);
+  color: var(--muted);
+  font-size: var(--text-note);
+}
+.demo select {
+  min-width: 0;
+  height: 100%;
+  color: var(--cream);
+  text-overflow: ellipsis;
+}
+.demo option {
+  background: var(--raised);
+}
+.file input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.file:focus-within {
+  outline: 2px solid var(--cream);
+  outline-offset: 2px;
+}
+.btn.halt {
+  background: var(--cream);
+  color: var(--ink);
+}
+.btn.halt:hover:enabled {
+  background: #fff;
+}
+.btn.emergency {
+  box-shadow: inset 0 0 0 1px var(--control);
+  background: none;
+}
+.btn.emergency:hover:enabled {
+  background: var(--stop);
+}
+.btn.emergency svg {
+  width: 15px;
+  fill: var(--stop);
+}
+.btn.emergency:hover svg {
+  fill: var(--cream);
+}
+@media (max-width: 899px) {
+  #top {
+    gap: 6px;
+  }
+  .logo {
+    font-size: 16px;
+    margin: 0;
+  }
+  #top .btn {
+    padding: 0 9px;
+    font-size: var(--text-note);
+  }
+  .demo span,
+  .who[data-source='demo'],
+  #top[data-running] .file {
+    display: none;
+  }
+  .who {
+    flex: 0 1 auto;
+    gap: 5px;
+  }
+}
+@media (max-width: 520px) {
+  .btn.emergency {
+    font-size: 0;
+    gap: 0;
+  }
+  .demo {
+    flex: 0 1 110px;
+  }
+}

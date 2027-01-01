@@ -200,3 +200,27 @@ fn motors_that_vibrate_differently_are_flagged() {
     let finding = finding(&report, "motors_not_alike").unwrap();
     assert!(finding.values["symmetry"] < 85.0, "{:?}", finding.values);
 }
+
+#[test]
+fn a_configuration_that_does_not_have_the_measured_axes_map_is_flagged() {
+    let case = cases().into_iter().find(|case| case.name == "axes_map: moving gantry").unwrap();
+    let with_sensor = |sensor: Value| {
+        let content = write_stream(&json!({ "sensor": sensor }), &case.recordings);
+        analyze(&content[..], serde_json::from_value(case.parameters.clone()).unwrap()).unwrap()
+    };
+    // A recording that does not say the map of the configuration has nothing to compare
+    let unknown = with_sensor(json!({}));
+    assert!(!unknown.checks_run.contains(&"axes_map_differs"));
+    let Data::AxesMap(data) = unknown.data else { panic!("not the result of the sensor") };
+    let found = data.axes_map.unwrap();
+
+    let same = with_sensor(json!({ "axes_map": found.to_uppercase().replace(' ', "") }));
+    assert!(finding(&same, "axes_map_differs").is_none());
+    let other = if found.starts_with('-') { "z,y,x" } else { "-z, y, x" };
+    let finding = finding_in(&with_sensor(json!({ "axes_map": other })), "axes_map_differs");
+    assert_eq!((finding.confidence, finding.subject), (Confidence::High, None));
+}
+
+fn finding_in(report: &Report, id: &str) -> Finding {
+    finding(report, id).cloned().unwrap()
+}

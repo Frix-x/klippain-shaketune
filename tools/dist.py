@@ -1,6 +1,7 @@
 """Builds dist/, the folder of built files that the branches of the users have and that `next` does not have.
 
     python3 tools/dist.py --version 8.0.0 [--output dist] [--reuse <dist folder of the previous release>]
+    python3 tools/dist.py --wasm                the core for the page only, to work on the page
 
 It needs rustup and Node.js. Nothing is built when the previous release was made from the same files of core/: its programs are
 copied, so that they only change when the core changes.
@@ -59,9 +60,9 @@ def hash_sources():
 
 
 # The version of Rust that core/rust-toolchain.toml names, with what it needs to build for the other processors
-def install_toolchain():
+def install_toolchain(targets):
     run('rustup', 'toolchain', 'install', '--no-self-update')
-    run('rustup', 'target', 'add', *PROGRAMS.values(), WASM_TARGET)
+    run('rustup', 'target', 'add', *targets)
 
 
 def build_programs(output):
@@ -146,11 +147,19 @@ def reuse(previous, sources, output):
 
 def main():
     parser = argparse.ArgumentParser(description='Build the files that a release adds to the sources')
-    parser.add_argument('--version', required=True, help='Version of Shake&Tune written in the manifest')
+    parser.add_argument('--version', help='Version of Shake&Tune written in the manifest')
+    parser.add_argument('--wasm', action='store_true', help='Only build the core for the page, in <output>/wasm')
     parser.add_argument('--output', type=Path, default=REPOSITORY / 'dist')
     parser.add_argument('--reuse', type=Path, help='dist folder of the previous release')
     args = parser.parse_args()
     output = args.output.resolve()
+    if args.wasm:
+        install_toolchain([WASM_TARGET])
+        shutil.rmtree(output / 'wasm', ignore_errors=True)
+        build_wasm(output)
+        return
+    if args.version is None:
+        parser.error('a release needs --version')
     if output.exists() and any(output.iterdir()):
         if not (output / 'manifest.json').exists():
             raise SystemExit(f'{output} is not a folder made by this program: it is not replaced')
@@ -160,7 +169,7 @@ def main():
     sources = hash_sources()
     core = reuse(args.reuse, sources, output)
     if core is None:
-        install_toolchain()
+        install_toolchain([*PROGRAMS.values(), WASM_TARGET])
         build_programs(output)
         build_wasm(output)
         refuse_folders_of_this_computer(output, [Path.home(), *NEUTRAL_FOLDERS])

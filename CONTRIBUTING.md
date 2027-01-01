@@ -2,7 +2,7 @@
 
 Thank you for helping. This page says what to install, where things live, and what to touch for the usual changes. How the parts fit together is in [ARCHITECTURE.md](./ARCHITECTURE.md).
 
-Version 8 is being built: the page and the tests on the printer are not here yet. This page only describes what can be changed today. For version 7, see the `main` branch.
+Version 8 is being built: a part of the page is not here yet. This page only describes what can be changed today. For version 7, see the `main` branch.
 
 ## What you need
 
@@ -12,6 +12,7 @@ Version 8 is being built: the page and the tests on the printer are not here yet
 | An analysis, a limit, a finding, a shaper | [Rust](https://rustup.rs), with `rustup` | In `core/`: `cargo test --workspace`, `./check_layers.sh` |
 | G-code in the real planners | Also a checkout of Klipper or Kalico | See "Host tests" below |
 | A script of `tools/` | Python 3.12 or newer, `ruff`, `pytest` | `ruff check`, `ruff format`, `pytest tests/tools` |
+| The page: a sentence, a graph, a screen | [Node.js](https://nodejs.org) 22 or newer, Chromium or Chrome, and Rust for the core of the page | In `web/`: `npm ci`, `npm run check`, `npm run journeys`; see "The page" below |
 | The installer, or the module for the printers that had version 7 | Python 3.8 or newer, `git`, `ruff`, `pytest` | `pytest tests/installer`; see "Installer tests" below |
 | The Moonraker component | Python 3.8 or newer, a checkout of Moonraker and its requirements, `ruff`, `pytest` | See "Component tests" below |
 
@@ -23,6 +24,7 @@ Version 8 is being built: the page and the tests on the printer are not here yet
 core/           every computation and every limit (crates/core), a test on a printer (crates/runner), the program
                 (crates/cli), the browser side (crates/wasm)
 docs/           what users read
+web/            the page: plain JavaScript modules, with its checks in web/tests/
 install.py      the installer
 klipper_stub/   the module that accepts the [shaketune] section of version 7, and does nothing else
 moonraker_component/   what Moonraker loads: it serves the page, starts and stops the program, relays its events
@@ -46,6 +48,7 @@ Pull requests target `next`. `beta` and `stable` are made by the release; `main`
 7. **Errors, never panics.** A file from a user can contain anything.
 8. Comments are one line and say what the code does. No history in comments.
 9. Units: Hz, mm, mm/s², seconds.
+10. **The page decides nothing from a number**, and holds no sentence in its code: a word or a sign comes from a result, a sentence from `web/locales/en.json` or from `docs/`.
 
 ## How to add things
 
@@ -69,6 +72,18 @@ One line in `core/crates/core/src/limits.rs`: its reason, its name, its value, i
 2. Its function in `core/crates/wasm/src/lib.rs`, and its types in `types.d.ts` beside it.
 3. A test with a known answer in `tests/decisions.rs`, and a line in `crates/wasm/tests/page.mjs`, which uses the built module as the page does.
 
+### A sentence of the page
+Edit `web/locales/en.json`. A sentence is short and calm; an error has two of them, what happened (`error.<code>.what`) and what to do (`error.<code>.do`). The explanation of a test or of a finding is its page in `docs/tests/` or `docs/issues/`: the page shows it beside the graph.
+
+### A graph
+1. `web/graphs/plates/<name>.js`: a plate, `{id, axis, draw(context, box, result, options)}`. It draws with the functions of `plot.js`, takes its colours from `options.palette`, and returns the part of its horizontal axis that it shows. It must accept a result without the fields that came after the first version 8.
+2. Its line in the file of its test, in `web/measurements/`: as the main graph, or in the drawer.
+3. A number that only chooses a drawing goes to `web/graphs/drawing.js`. A number that could change a word does not belong to the page: see "A limit".
+4. A line in `web/tests/plates.test.mjs`, and a step of the `graphs` journey.
+
+### A value beside a graph, or in its table
+`facts` and `tables` of the file of the test, in `web/measurements/`. They only format the fields of the result.
+
 ### A shaper that a new host version adds or changes
 1. `core/crates/core/src/shapers/<host>.rs`: add the row, or a new set when existing shapers changed.
 2. `python3 tools/references.py <host> <host folder>` makes the references again from the real host code. Commit them.
@@ -79,8 +94,7 @@ A weekly check compares with the main branch of both hosts.
 1. Its analysis: a file in `core/crates/core/src/analyses/` with its parameters, its data and `compute`, then one variant in both enums of `analyses/mod.rs`. The compiler names every place that must know it.
 2. Its moves: a file in `core/crates/runner/src/moves/` with its `Parameters`, `propose` (every value chosen from the config, with the reason of each) and `plan` (the moves, as segments: a constant acceleration for some time, along one line). Then one variant in `Test` of `moves/mod.rs`. You write no G-code: `gcode.rs` writes the lines, and `envelope.rs` checks them.
 3. A case in `tests/host/test_moves.py`, which runs the lines in the real planner of both hosts, and one in `core/crates/runner/tests/run.rs`, which runs the test against a fake host.
-
-Its page and its documentation come with the parts that are not here yet.
+4. Its place in the page: a file in `web/measurements/` with its graphs, its slot in `web/printer/source.js`, its names in `web/locales/en.json`, and its page `docs/tests/<kind>.md`.
 
 ### A method or a behaviour of the Moonraker component
 1. `moonraker_component/shaketune/`: the methods are in `__init__.py`, the files of the page in `files.py`, what starts the program in `program.py`, and what follows it in `runs.py`. The component knows no test: what a test is belongs to the program.
@@ -99,10 +113,26 @@ Say in the pull request what you could not try on a printer. The checks prove th
 | `core/` | Known answers, equality with version 7.1, format of the results, cut and hostile files, the ringing against the prototype of the page | 2 minutes |
 | `core/crates/runner/` | Each rule of the check of the lines with lines that break it; every movement with random and hostile values; a test from start to end against a fake host: refusals, stop, errors, restore | 1 minute |
 | `core/crates/wasm/tests/page.mjs` | The built WebAssembly module used as the page does, in Node.js. `tools/dist.py` runs it | seconds |
+| `web/tests/` | The page without a browser: types, layers, sentences, vendored files, the printer sources against a Moonraker in memory, the signs, every plate on a canvas that records its words. Needs `python3 tools/dist.py --wasm` for the tests that call the core | seconds |
+| `web/tests/journeys/` | What users do, in a real Chromium with real presses, at two sizes: the demonstration, dropped files, and a Moonraker that plays the events of real tests | 1 minute |
 | `tests/host/` | The moves of every test in the real planners of Klipper and Kalico, no hardware. Needs `cargo build --release -p shaketune-cli` | seconds |
 | `tests/tools/` | The scripts of `tools/` | seconds |
 | `tests/component/` | The component in the real Moonraker: the files of the page and what is never sent; a test started, stopped, killed, flooding; Moonraker stopped, restarted and killed during a test; a program that is not the released one | 2 minutes |
 | `tests/installer/` | Every way forward and back on a complete printer in a temporary home; a failure and a kill at each step | 2 minutes |
+
+### The page
+
+```bash
+python3 tools/dist.py --wasm       # the core for the page, in dist/wasm
+python3 tools/serve_page.py        # then open http://127.0.0.1:8137/server/shaketune/#demo=voron
+cd web && npm ci && npm run check && npm run journeys
+```
+
+- No printer is needed. `#demo=voron` after the address shows the results of a real printer, `#demo=empty` a printer where nothing is measured, and a `.stdata` recording or a `.json` result can be dropped on the page.
+- The page has no build: edit a file and reload. `npm ci` only installs TypeScript, which checks the types written in comments.
+- The journeys need no package either: `web/tests/journeys/browser.mjs` drives the Chromium of the machine through its debugging port (set `CHROMIUM` to use another program), and `printer.mjs` is the printer. `npm run journeys -- graphs --sizes=all --shots=/tmp/shots` runs one journey at the six sizes and keeps a picture of each step: look at them after a change of a screen.
+- The results of the demonstration, in `web/printer/demo/`, are recordings of one real printer analyzed with `shaketune analyze '{"kind": "<test>"}' recording.stdata <slot>.json`. `proposals.json` and the events of `web/tests/fixtures/` come from the program run against the fake host of its tests. Make them again when the core changes what it writes; they hold no name and no path of a person.
+- A vendored file is replaced by the one that its authors publish, with its new version and SHA-256 in `web/vendor/vendor.json`; say in the pull request where it comes from.
 
 ### Host tests
 

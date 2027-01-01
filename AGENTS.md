@@ -34,7 +34,21 @@ core/                     Rust workspace
   crates/cli/             the program `shaketune`
   crates/wasm/            every function that the page calls (src/lib.rs), their types (src/types.d.ts), and
                           tests/page.mjs that uses the built module in Node.js
-docs/                     user documentation; docs/issues/<id>.md, one page per detector
+docs/                     user documentation; docs/issues/<id>.md, one page per detector; docs/tests/<kind>.md, one per test
+web/                      the page: plain JavaScript modules, served as they are. No build, no framework
+  main.js  index.html     start of the page. Folders from the lowest layer to the highest; each only imports the ones before
+  vendor/                 lit-html, marked and the font, with vendor.json: version, licence and SHA-256 of each
+  text.js  locales/       t(key, values), numbers and units; every sentence is a key of locales/en.json
+  compute/                the core in a worker (client.js, worker.js), and result.d.ts, written by tools/result_types.py
+  printer/                source.js (what a printer is for the page) and its three forms: moonraker.js (the only file
+                          that knows Moonraker and the component), file.js, demo.js; run.js follows the events of a test
+  review/                 from levels and identifiers to signs and to what to look at. Compares no number
+  app/                    store.js (the state), view.js (the state in the address), actions.js (what a press does)
+  graphs/                 drawing.js (every drawing limit), plot.js, and plates/: a plate is {id, draw(context, box, result, options)}
+  measurements/           for each test: its plates, the values beside them, the table behind them
+  screens/                templates only: page, top, banner, left, stage, rail, doc; figure.js is the graph element
+  style/                  tokens.css (every colour and size), then one file per region
+  tests/                  checks without a browser (node --test), and journeys/ in a real browser
 install.py                the installer: detect() reads, plan() gives the steps as data, apply() runs them with a journal
 klipper_stub/             module of the hosts that only accepts the [shaketune] section of version 7
 moonraker_component/shaketune/   the package that Moonraker loads for the [shaketune] section of moonraker.conf
@@ -55,6 +69,8 @@ tools/
   commit_dist.py          makes the commit of a try/ or release branch: sources + dist/
   references.py  compare.py  v7.py    references of the core, from the Python code of version 7.1
   changed_parts.py        which checks a pull request needs
+  serve_page.py           serves the page at the addresses of the component, without a printer
+  result_types.py         writes web/compute/result.d.ts from the shape of the results
   check_links.py          links of the Markdown documents
 .github/workflows/        checks.yml, trial.yml, release.yml, publish.yml
 ```
@@ -82,6 +98,11 @@ tools/
 - **The component only uses Python 3.8, its standard library and what Moonraker ships.** It must work from Moonraker 0.9.0 to its main branch: read the code of both before using a function of Moonraker.
 - **The stub must never stop a host from starting.** It reads every option, whatever its name, and nothing can leave its callbacks. It must not contain the word that makes Kalico import a module at start (`COMPONENT_HOOK` in its `printer.py`).
 - **Never run the installer on a real home folder** to try something: the tests build a temporary one.
+- **The page decides nothing from a number.** A word, a sign, an advice or a level comes from a field of a result or from a function of `crates/wasm`. A number that only chooses a drawing is in `web/graphs/drawing.js`, and a colour in `web/style/tokens.css`.
+- **Every sentence of the page is a key of `web/locales/en.json`**, used through `t()`; the sentences of the findings and the explanations come from `docs/`. Each code of `error.rs`, of the runner and of the core, has two sentences: what happened, and what to do. A check fails on a missing or an unused key.
+- **A lower folder of `web/` never imports a higher one**, and only `printer/moonraker.js` knows Moonraker. The state of the page is in the address; the screens read the store and change nothing.
+- **The page has no build step and no package.** What is not ours is in `web/vendor/`, with its licence, its version and its SHA-256. `web/package.json` only has the tools of the checks.
+- **A plate accepts a result without a newer field**, and draws the same on a canvas and on a page of a report: it only gets a drawing context and a box.
 - **Workflows**: actions are pinned by commit, a job only gets the permissions that it needs, and the logic is in `tools/`, with its tests.
 
 ## Commands
@@ -97,6 +118,17 @@ cargo run --release -p shaketune-cli              # the usage, with the requests
 ```
 
 The tests of the runner start a fake host whose clock counts its own ticks, 16 times faster than a real one: they take a minute, and a busy processor only makes them longer.
+
+```bash
+python3 tools/dist.py --wasm             # the core for the page, in dist/wasm; needs rustup
+python3 tools/serve_page.py              # the page at http://127.0.0.1:8137/server/shaketune/#demo=voron
+cd web && npm ci                         # the tools of the checks: TypeScript, and nothing else
+npm run check                            # types, then layers, sentences, vendored files, sources, plates
+npm run journeys                         # the journeys in Chromium at two sizes; add --sizes=all, or names of journeys
+npm run measure -- recording.stdata      # first load, and the analysis of a recording, measured
+```
+
+The journeys start a headless Chromium of the machine (`CHROMIUM` names another program) and a printer of their own: the files of the page, and a Moonraker that plays the events of real tests. They wait for what the page says, never for a fixed time.
 
 ```bash
 ruff check && ruff format --check        # the Python files
@@ -145,6 +177,10 @@ References of the core, after a change of a host: `pip install -r <(python3 tool
 - **A new detector:** a file in `findings/`, a line in `DETECTORS`, and its page `docs/issues/<id>.md`. A test checks that the page exists.
 - **A new limit:** a line in `limits.rs`, with `guess` when no host gives it and it was not measured on several printers.
 - **A new answer for the page:** a function in `decisions/`, its function in `crates/wasm/src/lib.rs` with its types in `types.d.ts`, a known answer in `tests/decisions.rs`, and a line in `crates/wasm/tests/page.mjs`. A whole curve is one call, with arrays.
+- **A new sentence of the page:** its key in `web/locales/en.json`, used with `t()`. A new code of `error.rs` needs `error.<code>.what` and `error.<code>.do`: a check names the missing ones.
+- **A new graph:** a plate in `web/graphs/plates/`, its line in the file of its test in `web/measurements/`, its limits in `drawing.js`, and a line in `web/tests/plates.test.mjs`. A new field of a result: `python3 tools/result_types.py`.
+- **A new thing that the page asks to Moonraker or to the component:** in `web/printer/moonraker.js`, with its fields typed there, the fake printer of `web/tests/journeys/printer.mjs`, and a journey.
+- **A new vendored file:** the file as its authors publish it, its licence, and its entry in `web/vendor/vendor.json`.
 - **A new crate:** it must pass `cargo deny check`, and its licence goes to `THIRD-PARTY.md` by itself.
 - **A new built file:** `tools/dist.py`. Every file of `dist/` is in `manifest.json` with its SHA-256.
 - **A new step of the installer:** its action in `ACTIONS`, its undo in `undo()`, its sentence in `describe_step()`. The tests that fail and kill at each step find it by themselves; update their lists of steps.

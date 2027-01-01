@@ -5,7 +5,7 @@ summary: The peak at {freq:.0} Hz also moves in another direction ({part:.0%} of
 ## What it means
 A head that only slides along its axis does not move in another direction. Here a peak is also felt on another axis of the sensor, as when the carriage turns around its rail: with a sensor mounted straight, the z axis is the vertical one, and the carriage rocks up and down. At the sensor, this movement is real. At the nozzle it can be smaller or larger, depending on where the sensor is mounted.
 
-Nothing is said when this test shows that the axes of the sensor are mixed up. Only the sensor test proves that they are right.
+Nothing is said when this test shows that the axes of the sensor are mixed up. Only the Sensor test proves that they are right.
 
 ## Likely causes
 - Play in the carriage of the linear rail, or a rail that is not well fixed.

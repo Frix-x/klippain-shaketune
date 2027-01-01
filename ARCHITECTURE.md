@@ -34,7 +34,7 @@ Version 8 is being built. Each part below is marked **here** when it is in this 
 | Program | Rust | Here | The command line of the printer: `propose`, `run`, `restore`, `moves`, `analyze`, `version` | Contain an analysis rule |
 | Runner, in the program | Rust | Here | One test from start to end: the moves, their check, recording, restoring the printer | Contain an analysis rule |
 | Component | Python | Here: `moonraker_component/` | Serving the page; starting and stopping the program; relaying its events | Read a result, compute, know a test; end a program |
-| Page | JavaScript | Coming. Its interface with the core is here | Screens, graphs, the simulation; the only place where a test is started | Decide a word, a sign or an advice from a number |
+| Page | JavaScript | Here: `web/`, the frame and the results. The simulated part, the goals, the history and the report are coming | Screens, graphs, the simulation; the only place where a test is started | Decide a word, a sign or an advice from a number |
 | Installer | Python | Here: `install.py` | Installing, updating, removing, going back to version 7 | Run as root; edit `printer.cfg`; touch the folder of version 7 |
 | Stub | Python | Here: `klipper_stub/` | Answering to the `[shaketune]` section that version 7 left in a `printer.cfg` | Do anything else |
 
@@ -47,7 +47,8 @@ core/                   Rust workspace
   crates/cli            the program `shaketune`
   crates/wasm           the core for the browser
   FORMAT.md             format of the recordings
-docs/                   user documentation; docs/issues/<id>.md, one page per finding
+docs/                   user documentation; docs/issues/<id>.md, one page per finding; docs/tests/<kind>.md, one per test
+web/                    the page: plain JavaScript modules, served as they are
 klipper_stub/           the module that does nothing, for the printers that had version 7
 moonraker_component/    shaketune/, the package that Moonraker loads
 install.py              the installer: one file, standard library only
@@ -61,7 +62,7 @@ tools/                  small Python scripts: built files, references, checks
 requirements.txt, system-dependencies.json    empty: Moonraker's update needs them to exist
 ```
 
-Coming: `web/`, with the page. `dist/` only exists on the branches of the users.
+`dist/` only exists on the branches of the users.
 
 ## 3. The core
 
@@ -112,7 +113,8 @@ The five tests are `axes_map`, `belts`, `input_shaper`, `static_frequency` and `
 | Page and core | The functions of `core/crates/wasm/src/lib.rs`, typed by `types.d.ts` | `core/crates/wasm` | The page calls nothing else. A new function is free; the inputs are parts of the results, so they follow the schema of their test |
 | Page and Moonraker | The API of Moonraker, with `server.shaketune.*`, `notify_shaketune` and the files under `/server/shaketune/`: below | `moonraker_component/shaketune` | Same commit as the page. From Moonraker 0.9.0 to its main branch |
 | Built files | `dist/manifest.json`: version, what the core reads and writes, SHA-256 of each file | `tools/dist.py` | |
-| Installed files | `~/shaketune` (a clone of one branch), a link in the components of Moonraker, two sections in `moonraker.conf`, and for a printer that had version 7 a link in Klipper | `install.py` | What it expects from the other parts is in section 7 |
+| Installed files | `~/shaketune` (a clone of one branch), a link in the components of Moonraker, two sections in `moonraker.conf`, and for a printer that had version 7 a link in Klipper | `install.py` | What it expects from the other parts is in section 8 |
+| Documentation shown by the page | `docs/tests/<kind>.md` and `docs/issues/<id>.md`: `title:` and `summary:` between two `---`, then Markdown | `docs/` | The `summary:` of a finding is filled with its `values` and its `subject` |
 
 ### The API of the component
 
@@ -177,7 +179,38 @@ The component runs in the real Moonraker (`tests/component/`), oldest and newest
 
 These checks do not reproduce real timing. What moves a printer is tried on a printer by the maintainer before a release.
 
-## 6. Delivery
+## 6. The page
+
+`web/` is served as it is: plain JavaScript modules, no build, no bundler, no framework. Two files are vendored, `lit-html` (templates that change only what differs) and `marked` (the documentation), with the font; `web/vendor/vendor.json` has their version, licence and SHA-256. Types are written in comments and checked by `tsc`, strictly where they protect a contract (`text.js`, `compute/`, `printer/`, `review/`, `app/`).
+
+```
+vendor  text.js  compute/  printer/  review/  app/  graphs/  measurements/  screens/  main.js
+lowest ───────────────────────────────────────────────────────────────────────────────> highest
+```
+
+A folder only imports the ones before it, and a check fails otherwise. Data flows one way: a printer source gives the state of the printer, the store keeps it with what the page shows, `review/` turns the levels and identifiers of the results into signs, and the screens draw. A press comes back as an action.
+
+| What | Where | Rule |
+|---|---|---|
+| What the page shows | `app/view.js`: the stop of the centre, the drawer, the page of the documentation, the table, the scale, the zoom | All of it is in the address, so back, reload and a copied link give the same page |
+| What the printer is | `printer/source.js`: one state, three sources. `moonraker.js` for a printer, `file.js` for a recording or a result dropped on the page, `demo.js` for the demonstration | The screens never ask which source it is: the state says what can be done. A file only reads |
+| A program that runs | `printer/run.js`: the events of the program, as they are, give the step, what is measured, the place in the test, and the time left from the `seconds` of `hello`. The `end` of the component ends it | Unknown events and fields are ignored |
+| The core | `compute/`: the built module in a worker, created at the first call and again after a crash. `analyze` for a dropped recording, `energies_map` for the map of the motors | The page calls nothing else than `crates/wasm` |
+| A graph | `graphs/plates/`: a plate is `{id, axis, draw(context, box, result, options)}`. `measurements/` says which plates a test has, with the values beside them and the table behind them | The same code draws on a canvas and, later, on a page of a report. A plate accepts a result without a newer field |
+| A sentence | `locales/en.json`, through `t()`. The sentences of the findings and the explanations are the pages of `docs/` | A check fails on a missing key, an unused key, and a code of `error.rs` without its two sentences |
+| A drawing limit, a colour | `graphs/drawing.js`, `style/tokens.css` | Neither can change a word, a sign or an advice |
+
+**One button starts a test.** `propose` gives every value; the page shows "Start" with the duration, and a drawer shows the values to who wants them. Only a held frequency asks something, its axis and its frequency, which start at the second peak that a test of an axis found. What keeps a test from starting is said where the button was, with the sentence of the code of the program.
+
+**What the page says first**, in a band under its top bar: a page and a component of two versions, with what to restart or to reload; a Moonraker that does not answer; a test that was killed, with the one button that restores the printer, and the restore while it runs; how the last test ended when it is not with a result. "Stop" is beside the emergency stop of Moonraker, at the top right, during a test.
+
+**The page and the component.** `web/printer/moonraker.js` is the only file that knows the API of section 4, and every field that it reads is typed at its top. It asks `propose` when it connects, when the host becomes ready and at the `end` of each program; a program that it did not start, or that started before it was loaded, is followed from `running`, with its time left from `elapsed`. A result is shown as soon as its `result` event comes, and the buttons are free again at `end`. The restore of a printer is a program too: the page says that it is being done until its `end`. A refusal of the component is shown with the sentence of its code, except `busy`, after which the page follows the test that another page started. The newest result of each measurement is chosen from `history.jsonl` alone, which says the test and its axis, and only these files are read, in the folder that `files.results` names.
+
+**Not in the page yet:** the live curve during a test, the simulated part, the goals and the advice across the tests, the lines to copy, the history and the report. The ringing in µm is not shown: the resonances of an axis are an estimate today (section 3).
+
+**In the checks**, without a browser: the types, the layers, the sentences, the vendored files, the sources against a Moonraker in memory with the events of real tests, the signs on the results of a real printer, and every plate on a canvas that records its words. In a browser: the journeys of the users at two sizes, with real presses, against the demonstration, dropped files and a Moonraker that starts, stops, refuses, dies, restores, goes away and comes back. `web/tests/journeys/real.mjs` runs one journey against the real Moonraker with the real component, when a checkout of Moonraker is given. `web/tests/journeys/measure.mjs` measures the first load and the analysis of a recording.
+
+## 7. Delivery
 
 ```
 main, develop   version 7. They never receive version 8
@@ -192,7 +225,7 @@ try/<name>      a branch + dist/, so that a printer can try it before the merge
 - "Trial build" is started by hand on a branch and makes `try/<branch>`. "Release" is started by hand on `next` and opens the pull request `release/<version>` towards `beta` or `stable`; merging it is the release, and "Publish" then makes the tag.
 - Only the last job of these workflows can write to the repository, and it builds nothing.
 
-## 7. Installation
+## 8. Installation
 
 `install.py` is one file that users paste a line to run. It needs Python 3.8 and nothing else, is never root, and restarts the services through Moonraker. It talks to Moonraker on its unix socket, which asks for no login.
 
@@ -217,12 +250,12 @@ What the installer expects from the other parts:
 | The program | `shaketune version` ends with the code 0 and writes JSON |
 | The component | Loaded for the `[shaketune]` section. `server.shaketune.propose` answers with `version`, the version of `dist/manifest.json`, also on a printer that cannot run a test. `/server/shaketune/` answers without a login |
 
-## 8. Rules that matter
+## 9. Rules that matter
 
 1. **Nothing of ours runs inside Klipper.** The stub of a printer that had version 7 does nothing.
 2. **The core decides; the page measures and draws.** A number that can change a word, a sign, an advice or a stored value is in the core.
 3. **A result is numbers and identifiers.** Sentences live in `docs/`.
 4. **Never remove** the reading of an old file.
-5. **A dependency needs a reason in its pull request.** Today: 5 Rust crates in the core, 1 more for the signals of the program, 2 more for WebAssembly, no Python package.
+5. **A dependency needs a reason in its pull request.** Today: 5 Rust crates in the core, 1 more for the signals of the program, 2 more for WebAssembly, no Python package; in the page, two vendored JavaScript files and one font, and TypeScript as the only tool of its checks.
 6. **A movement starts from an explicit press or command, now, or it is refused.** Before a test sends a line, its whole path is checked; before it changes anything, the way back is written.
 7. **Nothing is merged to be cleaned later**, and nothing is merged or released before it ran on a printer.

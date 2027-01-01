@@ -1,0 +1,61 @@
+[
+  {
+    "event": "status",
+    "step": "reading"
+  },
+  {
+    "event": "status",
+    "step": "checking"
+  },
+  {
+    "event": "hello",
+    "host": "klipper",
+    "lines": 20142,
+    "measurements": 1,
+    "seconds": 131.7730987263518,
+    "stop_seconds": 4.0,
+    "test": {
+      "accel_per_hz": 60.0,
+      "accelerometer": "adxl345",
+      "axis": "x",
+      "hz_per_sec": 1.0,
+      "kind": "input_shaper",
+      "max_freq": 135.0,
+      "min_freq": 5.0,
+      "place": [
+        150.0,
+        150.0,
+        20.0
+      ],
+      "sweeping_accel": 400.0,
+      "sweeping_period": 1.2
+    }
+  },
+  {
+    "event": "status",
+    "step": "preparing"
+  },
+  {
+    "event": "status",
+    "step": "measuring"
+  },
+  {
+    "count": 1,
+    "event": "measurement",
+    "index": 1,
+    "name": "axis_X",
+    "seconds": 130.00579278379823,
+    "subject": {
+      "type": "axis",
+      "value": "x"
+    }
+  },
+  {
+    "event": "status",
+    "step": "restoring"
+  },
+  {
+    "event": "status",
+    "step": "restored"
+  }
+]

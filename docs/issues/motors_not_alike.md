@@ -11,7 +11,7 @@ On a printer with diagonal belts, both motors do the same work, so they are expe
 - One belt is tighter than the other, or one pulley or idler has a problem.
 
 ## Check first
-Compare the sections of the two drivers in the configuration of the printer. Then compare the belts with the belts test.
+Compare the sections of the two drivers in the configuration of the printer. Then compare the belts with the Belts test.
 
 ## Confirm
 Measure the motors again: the two halves of the graph must look the same.

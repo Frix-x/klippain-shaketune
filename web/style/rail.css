@@ -1,0 +1,118 @@
+/* The stops at the right. The sheet has a tab behind the one of the centre */
+#rail {
+  grid-area: rail;
+  z-index: 1;
+  min-height: 0;
+}
+#rail ul {
+  display: grid;
+  grid-auto-rows: minmax(0, 1fr);
+  height: 100%;
+}
+#rail li {
+  display: grid;
+}
+.stop {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  padding: 12px 14px 12px 24px;
+  border-radius: var(--radius-large);
+  text-align: left;
+}
+.stop .name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-weight: 640;
+  white-space: nowrap;
+}
+.stop .short {
+  display: none;
+}
+.stop:hover .name,
+.stop[aria-current='true'] .name {
+  color: var(--cream);
+}
+/* The mark of the carriage, on the outer side of the tab */
+.stop[aria-current='true']::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: 16px;
+  bottom: 16px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--cream);
+}
+.stop .name small {
+  margin-left: auto;
+  font-weight: 560;
+  color: var(--muted);
+}
+.stop .thumb {
+  flex: 1;
+  min-height: 0;
+  max-height: 92px;
+  background: none;
+  pointer-events: none;
+}
+.stop .hole {
+  flex: 1;
+  min-height: 8px;
+  max-height: 74px;
+  border-bottom: 1px dashed var(--control);
+}
+.stop progress {
+  margin-top: auto;
+}
+@media (max-width: 899px) {
+  #rail ul {
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-rows: auto;
+  }
+  /* No small picture here: it would only be a few pixels high */
+  .stop {
+    align-items: center;
+    justify-content: center;
+    height: 46px;
+    padding: 0 2px;
+    border-radius: 12px;
+  }
+  .stop .thumb,
+  .stop .hole,
+  .stop progress {
+    display: none;
+  }
+  .stop .name {
+    gap: 3px;
+    font-size: var(--text-small);
+    font-stretch: 80%;
+  }
+  .stop .long {
+    display: none;
+  }
+  .stop .short {
+    display: inline;
+  }
+  .stop .name .sign {
+    width: 12px;
+    height: 12px;
+  }
+  .stop[aria-current='true']::after {
+    inset: auto 12px 0;
+    width: auto;
+    height: 3px;
+  }
+  .stop .name small {
+    display: none;
+  }
+  /* A stop that is not measured has a quiet name */
+  .stop:not(:has(.thumb)) .name {
+    font-weight: 480;
+  }
+}

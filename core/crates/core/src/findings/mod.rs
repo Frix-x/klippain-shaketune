@@ -1,6 +1,7 @@
 //! Automatic detection. One file per detector, and one line for it in `DETECTORS`. The page `docs/issues/<id>.md` of a
 //! detector has the sentence shown to the user: a finding only has the values of this sentence.
 
+mod axes_map_differs;
 mod motors_not_alike;
 mod resonance_at_range_end;
 mod rocking_carriage;
@@ -22,6 +23,7 @@ pub static DETECTORS: &[&Detector] = &[
     &two_peaks::DETECTOR,
     &rocking_carriage::DETECTOR,
     &motors_not_alike::DETECTOR,
+    &axes_map_differs::DETECTOR,
 ];
 
 #[derive(Debug)]

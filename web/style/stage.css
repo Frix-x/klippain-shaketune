@@ -1,0 +1,295 @@
+/* The centre. Its background is the sheet, drawn behind it */
+#stage {
+  grid-area: stage;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+  padding: 14px;
+}
+#stage > header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  min-width: 0;
+}
+#stage h1 {
+  white-space: nowrap;
+}
+.flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 32px;
+  min-width: 0;
+  padding: 0 11px 0 9px;
+  border-radius: 16px;
+  background: var(--raised);
+  font-size: var(--text-note);
+  font-weight: 580;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.flag:hover:enabled {
+  background: var(--control);
+}
+.date {
+  white-space: nowrap;
+}
+/* The test that runs: what is measured now, and how far it is */
+.now {
+  padding: 10px 14px 12px;
+  border-radius: var(--radius);
+  background: var(--raised);
+}
+.now p {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.now span {
+  color: var(--muted);
+  font-size: var(--text-note);
+}
+.now .left {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+st-figure.moves {
+  flex: 1 1 0;
+  background: none;
+  cursor: default;
+}
+
+/* The choices of the graph, all visible */
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+/* The graph, and the values beside it */
+.body {
+  flex: 1 1 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 156px;
+  gap: 14px;
+  min-height: 0;
+}
+st-figure {
+  display: block;
+  min-width: 0;
+  min-height: 0;
+  border-radius: var(--radius);
+  background: var(--well);
+  overflow: hidden;
+  touch-action: none;
+  cursor: crosshair;
+}
+st-figure canvas {
+  width: 100%;
+  height: 100%;
+}
+.facts {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 6px;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.facts dt {
+  color: var(--muted);
+  font-size: var(--text-note);
+}
+.facts dd {
+  font-size: 16px;
+  font-weight: 640;
+  overflow-wrap: anywhere;
+}
+.table {
+  padding: 4px 14px 14px;
+  border-radius: var(--radius);
+  background: var(--well);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.table table {
+  width: 100%;
+  margin-top: 14px;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.table caption {
+  padding-bottom: 6px;
+  font-weight: 640;
+  text-align: left;
+}
+.table th {
+  color: var(--muted);
+  font-weight: 480;
+  text-align: left;
+}
+.table td,
+.table th + th {
+  text-align: right;
+}
+.table th,
+.table td {
+  height: 32px;
+  padding: 0 4px;
+  border-top: 1px solid var(--line);
+}
+.table thead th {
+  border: 0;
+  font-size: var(--text-small);
+}
+
+/* The drawer: its bar rides on its panel, which opens under it and takes its height from the graph above */
+.drawer {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 auto;
+  margin: 0 -14px -14px;
+  border-top: 1px solid var(--edge);
+  transition: flex-basis var(--slide) var(--ease);
+}
+.drawer[data-open] {
+  flex-basis: 56%;
+}
+.handle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 46px;
+  padding: 0 24px 0 28px;
+  border-radius: 0 0 var(--radius-large) var(--radius-large);
+  font-size: var(--subtitle);
+  text-align: left;
+}
+.drawer[data-open] .handle {
+  border-radius: 0;
+}
+.handle:hover {
+  background: var(--raised);
+}
+.chevron {
+  width: 8px;
+  height: 8px;
+  border: solid currentColor;
+  border-width: 1.5px 1.5px 0 0;
+  transform: translateY(2px) rotate(-45deg);
+  transition: transform var(--slide) var(--ease);
+}
+.drawer[data-open] .chevron {
+  transform: translateY(-2px) rotate(135deg);
+}
+.panel {
+  flex: 1 1 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 156px;
+  gap: 14px;
+  min-height: 0;
+  padding: 0 14px;
+  overflow: hidden;
+}
+/* The graph of the drawer is under the one above, with the same axis; its sentence is under the values */
+.panel .note {
+  order: 1;
+  padding-top: 6px;
+  color: var(--muted);
+  font-size: var(--text-note);
+}
+.drawer[data-open] .panel {
+  padding-bottom: 14px;
+}
+.panel st-figure {
+  height: 100%;
+}
+
+@media (max-width: 899px) {
+  #stage {
+    padding: 10px;
+    gap: 8px;
+  }
+  #stage > header {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  .date {
+    display: none;
+  }
+  .body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    gap: 8px;
+  }
+  .facts {
+    order: -1;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    padding: 0;
+    overflow: visible;
+  }
+  .facts dt {
+    font-size: var(--text-small);
+  }
+  .facts dd {
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  /* Nothing shares a fixed height here: each part has its own */
+  #stage > *,
+  .panel,
+  st-figure.moves {
+    flex: none;
+  }
+  #stage {
+    min-height: auto;
+  }
+  /* Heights of the graphs of a page that scrolls. One finger scrolls the page over them, and reads across */
+  st-figure {
+    touch-action: pan-y;
+  }
+  st-figure.main,
+  st-figure.moves,
+  .table {
+    height: max(250px, 42dvh);
+  }
+  .panel st-figure {
+    height: max(240px, 40dvh);
+  }
+  .drawer {
+    margin: 0 -10px -10px;
+  }
+  .drawer[data-open] {
+    flex-basis: auto;
+  }
+  .handle {
+    padding: 0 18px;
+  }
+  .panel {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 6px;
+    padding: 0 10px;
+  }
+  .panel .note {
+    order: 0;
+    padding: 0;
+    font-size: var(--text-small);
+  }
+  .drawer[data-open] .panel {
+    padding-bottom: 10px;
+  }
+}

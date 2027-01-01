@@ -1,0 +1,164 @@
+[
+  {
+    "event": "proposal",
+    "kind": "axes_map",
+    "reasons": {
+      "accel": "default",
+      "accelerometer": "resonance_tester",
+      "distance": "default",
+      "place": "bed_center",
+      "speed": "default"
+    },
+    "seconds": 18.715306827060562,
+    "test": {
+      "accel": 1500.0,
+      "accelerometer": "adxl345",
+      "current_axes_map": "x,y,z",
+      "distance": 30.0,
+      "kind": "axes_map",
+      "place": [
+        135.0,
+        135.0,
+        20.0
+      ],
+      "speed": 80.0
+    }
+  },
+  {
+    "event": "proposal",
+    "kind": "belts",
+    "reasons": {
+      "accelerometer": "resonance_tester",
+      "place": "resonance_tester",
+      "sweep": "resonance_tester"
+    },
+    "seconds": 269.13826214527273,
+    "test": {
+      "accel_per_hz": 60.0,
+      "accelerometer": "adxl345",
+      "hz_per_sec": 1.0,
+      "kind": "belts",
+      "max_freq": 135.0,
+      "min_freq": 5.0,
+      "place": [
+        150.0,
+        150.0,
+        20.0
+      ],
+      "sweeping_accel": 400.0,
+      "sweeping_period": 1.2
+    }
+  },
+  {
+    "event": "proposal",
+    "kind": "input_shaper",
+    "reasons": {
+      "accelerometer": "resonance_tester",
+      "place": "resonance_tester",
+      "sweep": "resonance_tester"
+    },
+    "seconds": 137.36516341892266,
+    "test": {
+      "accel_per_hz": 60.0,
+      "accelerometer": "adxl345",
+      "axis": "x",
+      "hz_per_sec": 1.0,
+      "kind": "input_shaper",
+      "max_freq": 135.0,
+      "min_freq": 5.0,
+      "place": [
+        150.0,
+        150.0,
+        20.0
+      ],
+      "sweeping_accel": 400.0,
+      "sweeping_period": 1.2
+    }
+  },
+  {
+    "event": "proposal",
+    "kind": "input_shaper",
+    "reasons": {
+      "accelerometer": "resonance_tester",
+      "place": "resonance_tester",
+      "sweep": "resonance_tester"
+    },
+    "seconds": 137.36516341892266,
+    "test": {
+      "accel_per_hz": 60.0,
+      "accelerometer": "adxl345",
+      "axis": "y",
+      "hz_per_sec": 1.0,
+      "kind": "input_shaper",
+      "max_freq": 135.0,
+      "min_freq": 5.0,
+      "place": [
+        150.0,
+        150.0,
+        20.0
+      ],
+      "sweeping_accel": 400.0,
+      "sweeping_period": 1.2
+    }
+  },
+  {
+    "event": "proposal",
+    "kind": "static_frequency",
+    "reasons": {
+      "accel_per_hz": "resonance_tester",
+      "accelerometer": "resonance_tester",
+      "frequency": "default",
+      "place": "resonance_tester",
+      "seconds": "default"
+    },
+    "seconds": 37.192064692570305,
+    "test": {
+      "accel_per_hz": 60.0,
+      "accelerometer": "adxl345",
+      "axis": "x",
+      "frequency": 25.0,
+      "kind": "static_frequency",
+      "place": [
+        150.0,
+        150.0,
+        20.0
+      ],
+      "seconds": 30.0
+    }
+  },
+  {
+    "event": "proposal",
+    "kind": "vibrations_profile",
+    "reasons": {
+      "accel": "default",
+      "angles": "motors_directions",
+      "max_speed": "default",
+      "place": "bed_center",
+      "size": "default"
+    },
+    "seconds": 885.5742891001705,
+    "test": {
+      "accel": 3000.0,
+      "angles": [
+        {
+          "accelerometer": "adxl345",
+          "angle": 45.0
+        },
+        {
+          "accelerometer": "adxl345",
+          "angle": 135.0
+        }
+      ],
+      "kind": "vibrations_profile",
+      "max_speed": 200.0,
+      "min_speed": 2.0,
+      "place": [
+        150.0,
+        150.0,
+        20.0
+      ],
+      "size": 100.0,
+      "speed_increment": 2.0
+    }
+  }
+]

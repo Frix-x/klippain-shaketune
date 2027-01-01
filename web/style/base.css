@@ -1,0 +1,330 @@
+/* The page as a whole, and the pieces that every region uses. */
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: var(--ground);
+  color: var(--cream);
+}
+body {
+  font:
+    420 var(--text) / 1.36 Anybody,
+    system-ui,
+    sans-serif;
+  font-stretch: 92%;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+button,
+input,
+select {
+  font: inherit;
+  font-stretch: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+}
+button,
+summary,
+label.btn {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: default;
+}
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd {
+  margin: 0;
+  padding: 0;
+}
+ul,
+ol {
+  list-style: none;
+}
+h1 {
+  font-size: var(--title);
+  line-height: 1.2;
+  font-weight: 640;
+  font-stretch: 100%;
+}
+h2 {
+  font-size: var(--subtitle);
+  font-weight: 640;
+  font-stretch: 104%;
+}
+h1:focus {
+  outline: none;
+}
+small {
+  font-size: var(--text-small);
+  color: var(--muted);
+  font-weight: 420;
+}
+b {
+  font-weight: 640;
+}
+canvas {
+  display: block;
+}
+:focus-visible {
+  outline: 2px solid var(--cream);
+  outline-offset: 2px;
+}
+
+/* The three columns under the top bar. On a narrow screen: the centre, the stops in a row, then the left column */
+#page {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-columns: var(--left-width) minmax(0, 1fr) var(--rail-width);
+  grid-template-rows: var(--top-height) auto minmax(0, 1fr);
+  grid-template-areas:
+    'top top top'
+    'banner banner banner'
+    'left stage rail';
+  padding: 0 var(--gap) 12px;
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+}
+#page[data-doc] {
+  grid-template-columns: var(--left-width) minmax(0, 1fr) var(--doc-width);
+  grid-template-areas:
+    'top top top'
+    'banner banner banner'
+    'left stage doc';
+}
+#page[data-doc] #rail {
+  display: none;
+}
+@media (max-width: 899px) {
+  #page,
+  #page[data-doc] {
+    grid-template-columns: minmax(0, 1fr);
+    /* A narrow page scrolls: each graph keeps a height that can be read */
+    grid-template-rows: var(--top-height) auto auto auto auto;
+    grid-template-areas: 'top' 'banner' 'stage' 'rail' 'left';
+    align-content: start;
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+    overflow-y: auto;
+  }
+  #page[data-doc] {
+    grid-template-rows: var(--top-height) auto auto auto;
+    grid-template-areas: 'top' 'banner' 'stage' 'doc';
+  }
+  #page[data-doc] #left {
+    display: none;
+  }
+}
+
+/* As high as what the page holds: it scrolls with it */
+#sheet {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+#sheet path {
+  fill: var(--sheet);
+  stroke: var(--edge);
+  stroke-width: 1;
+}
+
+#drop {
+  position: absolute;
+  inset: 8px;
+  z-index: 20;
+  display: none;
+  place-items: center;
+  border: 2px dashed var(--cream);
+  border-radius: var(--radius-large);
+  background: color-mix(in srgb, var(--ground) 86%, transparent);
+  font-size: var(--title);
+  font-weight: 640;
+  pointer-events: none;
+}
+#page[data-dragging] #drop {
+  display: grid;
+}
+
+/* Pieces */
+.gap {
+  flex: 1;
+}
+.soft {
+  font-size: var(--text-note);
+  color: var(--muted);
+}
+.sign {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.sign.look {
+  color: var(--yellow);
+}
+.sign.later {
+  color: var(--muted);
+}
+.sign.good {
+  color: var(--faint);
+}
+.sign.none {
+  color: var(--faint);
+}
+.btn,
+.go {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: var(--radius);
+  background: var(--control);
+  font-weight: 580;
+  white-space: nowrap;
+  transition: background var(--quick);
+}
+.btn:hover:enabled,
+label.btn:hover {
+  background: var(--hover);
+}
+.btn:disabled {
+  opacity: 0.55;
+}
+.btn.quiet {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--control);
+}
+.btn.quiet:hover:enabled,
+label.btn.quiet:hover {
+  background: var(--raised);
+}
+/* A button that is pressed in stays light under the mouse: its words are dark */
+.btn[aria-pressed='true'],
+.btn.quiet[aria-pressed='true']:hover:enabled {
+  background: var(--cream);
+  box-shadow: none;
+  color: var(--ink);
+}
+.go {
+  min-height: 46px;
+  padding: 0 20px;
+  background: var(--cream);
+  color: var(--ink);
+  font-size: var(--subtitle);
+  font-weight: 660;
+}
+.go:hover {
+  background: #fff;
+}
+.wide {
+  width: 100%;
+}
+.help {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px var(--control);
+  color: var(--muted);
+  text-align: center;
+  font-weight: 640;
+}
+.help:hover {
+  color: var(--cream);
+  background: var(--raised);
+}
+.seg {
+  display: flex;
+  padding: 2px;
+  border-radius: var(--radius);
+  background: var(--well);
+}
+.seg button {
+  flex: 1;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: var(--text-note);
+  font-weight: 580;
+  text-align: center;
+  white-space: nowrap;
+}
+.seg button[aria-pressed='true'] {
+  background: var(--control);
+  color: var(--cream);
+}
+progress {
+  display: block;
+  width: 100%;
+  height: 3px;
+  border: 0;
+  border-radius: 2px;
+  background: var(--control);
+  appearance: none;
+}
+progress::-webkit-progress-bar {
+  border-radius: 2px;
+  background: var(--control);
+}
+progress::-webkit-progress-value {
+  border-radius: 2px;
+  background: var(--cream);
+  transition: width 500ms linear;
+}
+progress::-moz-progress-bar {
+  border-radius: 2px;
+  background: var(--cream);
+}
+
+/* What the user must know first */
+#banner {
+  grid-area: banner;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+  padding: 8px 8px 8px 14px;
+  border-radius: var(--radius);
+  background: var(--raised);
+  box-shadow: inset 3px 0 0 var(--muted);
+  animation: unfold var(--slide) var(--ease);
+}
+#banner.alert {
+  box-shadow: inset 3px 0 0 var(--yellow);
+}
+#banner p {
+  flex: 1;
+  min-height: 36px;
+  align-content: center;
+}
+@keyframes unfold {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+@media (max-width: 899px) {
+  #banner {
+    flex-wrap: wrap;
+    font-size: var(--text-note);
+  }
+}

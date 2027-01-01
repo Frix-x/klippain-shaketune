@@ -1,0 +1,26 @@
+{
+  "lit-html.js": {
+    "name": "lit-html",
+    "version": "3.3.3",
+    "licence": "BSD-3-Clause",
+    "licence_file": "lit-html.LICENSE",
+    "source": "https://registry.npmjs.org/lit-html/-/lit-html-3.3.3.tgz, file package/lit-html.js",
+    "sha256": "b878e7f95dec8a9b6e9b217faca6b6a11bad82ebc44c0caa77419ed83edd81f2"
+  },
+  "marked.js": {
+    "name": "marked",
+    "version": "18.4.5",
+    "licence": "MIT",
+    "licence_file": "marked.LICENSE",
+    "source": "https://registry.npmjs.org/marked/-/marked-18.4.5.tgz, file package/lib/marked.esm.js",
+    "sha256": "c2346dc83dd6d400ea5309bb10f8666447e934f6d5cfdb6408adfcf501bd6d13"
+  },
+  "anybody.woff2": {
+    "name": "Anybody",
+    "version": "variable font (weight and width), Latin subset; the file does not carry its version",
+    "licence": "OFL-1.1",
+    "licence_file": "anybody.LICENSE",
+    "source": "https://github.com/Etcetera-Type-Co/Anybody",
+    "sha256": "8636ee342859a32795c3c0d87159d09c229387f3824cbb74f38f4dfcfd1eff4b"
+  }
+}
