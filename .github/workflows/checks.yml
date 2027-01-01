@@ -59,7 +59,7 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - run: cargo test --locked --workspace
-      - name: Check that the core compiles for the page and for the printers
+      - name: Check that the core compiles for the page, and the program for the printers
         run: |
           printers="aarch64-unknown-linux-musl armv7-unknown-linux-musleabihf x86_64-unknown-linux-musl"
           rustup target add wasm32-unknown-unknown $printers
@@ -96,6 +96,9 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y build-essential libffi-dev
       - run: pip install -r host/scripts/klippy-requirements.txt pytest
       - run: tests/host/setup_host.sh host
+      - name: Build the program that writes the moves of the tests
+        working-directory: core
+        run: rustup toolchain install --no-self-update && cargo build --locked --release --package shaketune-cli
       - run: pytest tests/host
         env:
           SHAKETUNE_HOST_DIR: ${{ github.workspace }}/host

@@ -31,8 +31,8 @@ Version 8 is being built. Each part below is marked **here** when it is in this 
 | Part | Language | State | Owns | Must not |
 |---|---|---|---|---|
 | Core | Rust | Here | Reading recordings, every analysis, every limit that changes a word or an advice, findings, results | Touch files, network or clock; hold a sentence |
-| Program | Rust | Here: `analyze`, `live`, `version` | The command line of the printer | Contain an analysis rule |
-| Runner, in the program | Rust | Coming | One test from start to end: the moves, their check, recording, restoring the printer | Contain an analysis rule |
+| Program | Rust | Here | The command line of the printer: `propose`, `run`, `restore`, `moves`, `analyze`, `version` | Contain an analysis rule |
+| Runner, in the program | Rust | Here | One test from start to end: the moves, their check, recording, restoring the printer | Contain an analysis rule |
 | Component | Python | Coming | Serving the page; starting and stopping the program; relaying its events | Read a result, compute, know a test |
 | Page | JavaScript | Coming | Screens, graphs, the simulation; the only place where a test is started | Decide a word, a sign or an advice from a number |
 | Installer | Python | Here: `install.py` | Installing, updating, removing, going back to version 7 | Run as root; edit `printer.cfg`; touch the folder of version 7 |
@@ -43,6 +43,7 @@ Version 8 is being built. Each part below is marked **here** when it is in this 
 ```
 core/                   Rust workspace
   crates/core           the analysis
+  crates/runner         a test on a real printer: moves, check, host API client, recorder, restore
   crates/cli            the program `shaketune`
   crates/wasm           the core for the browser
   FORMAT.md             format of the recordings
@@ -58,7 +59,7 @@ tools/                  small Python scripts: built files, references, checks
 requirements.txt, system-dependencies.json    empty: Moonraker's update needs them to exist
 ```
 
-Coming, each with the part that needs it: `core/crates/runner`, `moonraker_component/`, `web/`, and `dist/` on the branches of the users.
+Coming, each with the part that needs it: `moonraker_component/`, `web/`, and `dist/` on the branches of the users.
 
 ## 3. The core
 
@@ -82,24 +83,55 @@ The five tests are `axes_map`, `belts`, `input_shaper`, `static_frequency` and `
 |---|---|---|---|
 | Recording | `.stdata`: chunks, a JSON line then compressed samples | `core/FORMAT.md` | A new field or kind of chunk is free. `"required": true` or a higher `format` makes older readers refuse with `newer_format`. Files of versions 5 to 8 are read for ever |
 | Result | `.json`: numbers and identifiers, no sentence | `core/crates/core/src/result.rs`; its shape is in `tests/references/schema.json` | Adding a field is free. Removing one or changing its meaning increases `SCHEMA` |
-| Program | `shaketune analyze / live / version`; events as JSON lines on its output | `core/crates/cli` | `run`, `propose`, `moves` and `restore` are coming with the runner |
+| Program | `shaketune propose / run / restore / moves / analyze / version`; `stop` on its input | `core/crates/cli` | Same commit as what starts it |
+| Events | One JSON object per line on the output of the program: `status`, `hello`, `measurement`, `frame`, `warning`, `error`, `recording`, `result`, `proposal`, `moves`, `checked` | `core/crates/runner/src/events.rs`, the only description of them | Unknown events and fields are ignored. A frame may be lost: it is the whole spectrum so far |
+| Refusals | A code and values, no sentence | `core/crates/runner/src/error.rs` | A code never changes its meaning |
+| Host | G-code and the API socket of Klipper and Kalico: `info`, `gcode/script`, `gcode/subscribe_output`, `objects/query` and `subscribe`, `<chip>/dump_<chip>`, `motion_report/dump_trapq` | The hosts; `core/crates/runner/src/host.rs` is the only file that talks to them | We follow the hosts; our G-code runs in their real planners in the checks |
+| Journal | A text file: the G-code that puts the printer back, one command per line. The first one restores the G-code state that the test saved, under a name that a restarted host does not know | `core/crates/runner/src/journal.rs` | |
+| History | `history.jsonl` in the folder of the results: a line when a recording ends, one more when its result exists | `core/crates/runner/src/run.rs` | A reader skips a line that it cannot read |
 | Finding | `{id, severity, confidence, values, marks}` in a result | `core/crates/core/src/findings` | Its sentence is the `summary:` line of `docs/issues/<id>.md`, filled with `values` by what shows it |
 | Built files | `dist/manifest.json`: version, what the core reads and writes, SHA-256 of each file | `tools/dist.py` | |
-
 | Installed files | `~/shaketune` (a clone of one branch), a link in the components of Moonraker, two sections in `moonraker.conf`, and for a printer that had version 7 a link in Klipper | `install.py` | What it expects from the parts that are coming is in section 7 |
 
-Coming with their parts: the events of a test, the G-code and the API socket of the hosts, the API between the page and Moonraker, the history of the results.
+Coming with its parts: the API between the page and Moonraker.
 
-## 5. A test on the printer (coming)
+## 5. A test on the printer
 
-Decided, and tried by hand on a real printer, but not written yet:
+`shaketune run` does one test, from outside the host. `core/crates/runner/src/lib.rs` lists its modules from the ones that know nothing of a printer to the ones that talk to it, and `core/check_layers.sh` keeps them in this order.
 
-- Every test is a list of moves computed by the runner and sent as `G1` and `M204` lines to the API socket of the host. `TEST_RESONANCES` is not used. The samples come from the accelerometer endpoint of the same socket.
-- Nothing is sent before the whole test was checked as text against the limits of the machine. Nothing is changed before the G-code that puts everything back is written in a file.
-- The moves are fed in small pieces, so that a stop takes a few seconds, and so that a command of another client is seen.
-- A test starts now or is refused. Nothing homes by itself.
+**The moves are part of the product.** Every test is a list of segments (a constant acceleration for some time) computed by `moves/<test>.rs`, written as `G1`, `M204` and `G4` lines by `gcode.rs`. `TEST_RESONANCES` is not used. The sweep is designed for G-code: above about 17 Hz a vibration only uses two opposite accelerations of the same size, and the slow back-and-forth comes from halves of unequal lengths, so a line holds an acceleration and its deceleration; the acceleration is raised by what the unequal halves lose, so the machine is excited as by version 7.
 
-What is here for it: `tests/host/` runs G-code in the real planner of both hosts and gives the moves that the planner made. Its first tests check what the moves of a test rely on, such as a tiny line that holds the lowest speed between two lines.
+**The steps of a test**, in `run.rs`:
+
+1. Read the printer through the API socket, and refuse with a code when it cannot start now: host not ready, print running or paused, axis not homed (nothing homes by itself), kinematics or accelerometer that are not known, bed mesh that could not be loaded again.
+2. Compute the moves, write their lines and check them. Nothing was sent yet.
+3. Probe: an empty script must come back within 0.3 s, else another command runs and the test is refused.
+4. Start the streams of the samples and of the moves, then read the settings that only the answer of a command gives (input shaper, limits of each axis with Kalico, skew correction). A skew that no profile of the config gives again is refused.
+5. Open the recording, named `.partial` until it is complete, and write the journal: the G-code that puts everything back. Nothing is changed before. Then probe again, so that the preparation follows the answer of a host that runs nothing.
+6. Prepare, in one script: save the G-code state, absolute moves, speed factor of 100%, no G-code offset, no minimum cruise ratio, input shaper off, skew correction and bed mesh cleared. Then read back what it changed, and prove the place: the toolhead is still where the moves were computed from, and its G-code position is the one of the machine, which a `G92` or a transformation of the host would change. A resonance test of the host leaves an old G-code position: a line that stays in place corrects it first.
+7. Feed the moves in pieces of a quarter of a second, four of them waiting in the host. Record the samples as they arrive, and send the live spectrum.
+8. Restore, in every case: the wait for the moves already sent and every line of the journal go to the host in one write. Then remove the journal.
+9. Analyze the recording with the core, write the result and the history.
+
+**The check of the lines** (`envelope.rs`) reads the final text, follows the position line by line, and knows nothing of the code that wrote the lines. Its rules are at the top of the file: only five commands written as plain numbers, under names that a host reads as one word; every position inside the machine and inside the room that the test announced; every speed and acceleration under the limits, and under the Z limits for what moves along Z; no acceleration above 50,000 mm/s², whatever the test announced; the announced end and duration. It plans the lines as a host does (`planner.rs`) to know their duration, and what it planned is what the program expects from the host.
+
+**What is never raised:** the speed limit of the printer and its Z limits. A test that needs more is refused. The acceleration limit is raised to what the test announced, at most 50,000 mm/s², and put back. On its way to a test, the toolhead goes up before it moves along X and Y, and down after: it is never low where the test did not ask it to be. The moves of a test stay 5 mm above Z=0, which is the bed wherever the Z axis ends: the place of a request is refused under it, and the one of the config is raised to it.
+
+**During the moves**, the program stops feeding and restores when: the line `stop` arrives on its input, or a signal that ends it; the host uses too much processor or has too few moves planned ahead (the guard); the planner of the host did not make the expected moves, which happens when a piece came late or when another client moved the toolhead; the absolute mode, the speed factor, the offsets, the limits or the state of the print changed; the samples stopped. A command that changes none of these, such as a light, does not stop a test. The pieces already sent are still made: at most 4 s of moves, around the place of the test.
+
+**A script that was sent will run.** The hosts run the scripts of every client in the order of their arrival, and keep the ones of a client that left. So the program never gives up on what it sent. When the answer to the preparation is late, because a long command of another client came in the instant after the probe, the lines of the journal are sent behind it: the printer is prepared and put back in a row when that command ends. The host reads the write of the restore at once, so nothing of another client runs between the last moves and the last line of the journal, and the program waits for the answers as long as the host answers to a query.
+
+**A print that starts during a test is stopped.** A print gives way to the commands that wait in the host, so while pieces are fed it runs no line before the printer is restored. Between two rows of moves its first lines can run on a printer that is prepared for a test, and nothing can tell which case it was: the restore ends with `SDCARD_RESET_FILE`, and the test fails with `print_started`.
+
+**What nothing here can see:** a `BED_MESH_OFFSET` (the hosts do not tell it, and loading the profile again does not bring it back), a part or a clip on the bed, and what a long command changed when it came in the instant between the probe and the preparation: the journal was written before it.
+
+**A recording only holds moves that were made.** The host gives every move of its planner (`motion_report/dump_trapq`); the program compares them with the expected ones during the test (`follow.rs`), and writes them with their time in the clock of the printer, which is also the clock of the samples.
+
+**When the program dies**, the moves already sent end and the toolhead rests, with the limits of the test. The journal is still there: `shaketune restore` plays it, and a test is refused until then. A host that restarted is back to its config by itself: it does not know the saved state of the first line of the journal, and nothing else is sent.
+
+**In the checks**, `tests/host/` runs the lines of `shaketune moves` for every test, on several printers, in the real planner of both hosts, and compares the moves that the planner made with the expected ones. The tests of the runner use a fake host (`core/crates/runner/tests/common`) with a simulated machine: the recordings must give its resonances. It is as unkind as a real one where it matters: a G-code position that is not the one of the toolhead, a state that is only told when it changes, scripts that wait behind a long command, a print that starts.
+
+These checks do not reproduce real timing. What moves a printer is tried on a printer by the maintainer before a release.
 
 ## 6. Delivery
 
@@ -149,6 +181,6 @@ What the installer expects from the parts that are coming:
 2. **The core decides; the page measures and draws.** A number that can change a word, a sign, an advice or a stored value is in the core.
 3. **A result is numbers and identifiers.** Sentences live in `docs/`.
 4. **Never remove** the reading of an old file.
-5. **A dependency needs a reason in its pull request.** Today: 5 Rust crates in the core, 2 more for WebAssembly, no Python package.
+5. **A dependency needs a reason in its pull request.** Today: 5 Rust crates in the core, 1 more for the signals of the program, 2 more for WebAssembly, no Python package.
 6. **A movement starts from an explicit press or command, now, or it is refused.** Before a test sends a line, its whole path is checked; before it changes anything, the way back is written.
 7. **Nothing is merged to be cleaned later**, and nothing is merged or released before it ran on a printer.

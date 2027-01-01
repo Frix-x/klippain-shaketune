@@ -19,7 +19,8 @@ Version 8 is being built: the page and the tests on the printer are not here yet
 ## Where things live
 
 ```
-core/           every computation and every limit (crates/core), the program (crates/cli), the browser side (crates/wasm)
+core/           every computation and every limit (crates/core), a test on a printer (crates/runner), the program
+                (crates/cli), the browser side (crates/wasm)
 docs/           what users read
 install.py      the installer
 klipper_stub/   the module that accepts the [shaketune] section of version 7, and does nothing else
@@ -63,15 +64,23 @@ Steps 2 to 4 need Rust; a maintainer can write them from a good step 1 and a rec
 
 A weekly check compares with the main branch of both hosts.
 
-### A new type of test, in the core
-A file in `core/crates/core/src/analyses/` with its parameters, its data and `compute`, then one variant in both enums of `analyses/mod.rs`: the compiler names every place that must know it. Its moves, its page and its documentation come with the parts that are not here yet.
+### A new type of test
+1. Its analysis: a file in `core/crates/core/src/analyses/` with its parameters, its data and `compute`, then one variant in both enums of `analyses/mod.rs`. The compiler names every place that must know it.
+2. Its moves: a file in `core/crates/runner/src/moves/` with its `Parameters`, `propose` (every value chosen from the config, with the reason of each) and `plan` (the moves, as segments: a constant acceleration for some time, along one line). Then one variant in `Test` of `moves/mod.rs`. You write no G-code: `gcode.rs` writes the lines, and `envelope.rs` checks them.
+3. A case in `tests/host/test_moves.py`, which runs the lines in the real planner of both hosts, and one in `core/crates/runner/tests/run.rs`, which runs the test against a fake host.
+
+Its page and its documentation come with the parts that are not here yet.
+
+### A change of what moves a printer
+Say in the pull request what you could not try on a printer. The checks prove that the lines stay inside the machine and that the planners of the hosts make the expected moves; they do not reproduce real timing, and the maintainer tries every such change on a printer before a release.
 
 ## Tests
 
 | Where | What | Time |
 |---|---|---|
 | `core/` | Known answers, equality with version 7.1, format of the results, cut and hostile files | 2 minutes |
-| `tests/host/` | G-code in the real planners of Klipper and Kalico, no hardware | seconds |
+| `core/crates/runner/` | Each rule of the check of the lines with lines that break it; every movement with random and hostile values; a test from start to end against a fake host: refusals, stop, errors, restore | 1 minute |
+| `tests/host/` | The moves of every test in the real planners of Klipper and Kalico, no hardware. Needs `cargo build --release -p shaketune-cli` | seconds |
 | `tests/tools/` | The scripts of `tools/` | seconds |
 | `tests/installer/` | Every way forward and back on a complete printer in a temporary home; a failure and a kill at each step | 2 minutes |
 

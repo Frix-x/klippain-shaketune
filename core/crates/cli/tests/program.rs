@@ -5,9 +5,8 @@
 mod common;
 
 use std::fs;
-use std::io::Write;
 use std::path::PathBuf;
-use std::process::{Command, Output, Stdio};
+use std::process::{Command, Output};
 
 use common::{cases, sweep, write_stdata, write_stream};
 use serde_json::{Value, json};
@@ -69,23 +68,6 @@ fn a_recording_is_analyzed_into_a_result_file() {
     assert_eq!(events.last().unwrap()["summary"], stored["summary"]);
     assert_eq!(stored["data"]["kind"], "input_shaper");
     assert_eq!(fs::read_dir(&folder.0).unwrap().count(), 2, "no temporary file is left");
-}
-
-#[test]
-fn a_test_is_followed_while_it_is_recorded() {
-    let content = write_stream(&json!({}), &[sweep(&[[60.0, 0.05, 1.0]])]);
-    let mut program =
-        Command::new(PROGRAM).args(["live", "200"]).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
-    let mut input = program.stdin.take().unwrap();
-    // The recording stops in the middle, as when the test is cancelled
-    let writer = std::thread::spawn(move || input.write_all(&content[..content.len() / 2]).unwrap());
-    let output = program.wait_with_output().unwrap();
-    writer.join().unwrap();
-    assert_eq!(output.status.code(), Some(0));
-    let events = events(&output);
-    assert!(events.len() > 50);
-    assert!(events.iter().all(|event| event["event"] == "live"));
-    assert_eq!(events[0]["frame"]["subject"], json!({ "type": "axis", "value": "x" }));
 }
 
 #[test]

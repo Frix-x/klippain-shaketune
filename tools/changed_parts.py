@@ -13,7 +13,7 @@ import sys
 # For each part, the paths that can change its result, as a regular expression matched at their start
 PARTS = {
     'core': r'core/|docs/issues/',
-    'host': r'tests/host/|klipper_stub/',
+    'host': r'tests/host/|klipper_stub/|core/crates/(runner|cli)/',
     'installer': r'install\.py$|klipper_stub/|tests/installer/|tools/dist\.py$|pyproject\.toml$',
     'tools': r'tools/|tests/tools/|pyproject\.toml$|.*\.py$',
     'documents': r'docs/|.*\.md$',

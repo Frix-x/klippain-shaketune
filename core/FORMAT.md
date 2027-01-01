@@ -1,8 +1,9 @@
 # Format of the recordings of version 8
 
 A `.stdata` file is a list of chunks, written during the test and read by the live analysis at the same time. A file
-cut at any place can be read up to its last complete chunk. The reader is `crates/core/src/recording/stream.rs`, and
-`write_chunk` and `create_stream_file` of `tools/references.py` are a complete writer.
+cut at any place can be read up to its last complete chunk. The reader is `crates/core/src/recording/stream.rs`, the
+writer of the program is `crates/runner/src/recorder.rs`, and `write_chunk` and `create_stream_file` of
+`tools/references.py` are a writer in Python.
 
 The files of versions 5 to 7 are still read. They are one Zstandard stream, so they start with the bytes `28 B5 2F FD`,
 when a file of version 8 starts with `{`.
@@ -22,11 +23,12 @@ A chunk is a JSON object on one line of at most 1 MiB, ended by `\n`, then `size
 | `start` | `format`: 2. `context`: what is known before the test, among `shaketune_version`, `host`, `shapers_probe`, `printer`, `sensor` and `test` | None |
 | `measurement` | `name`, `subject`, and `nominal_rate`: the samples per second announced by the accelerometer | None |
 | `samples` | `count`: number of samples | The next samples of the measurement |
+| `segments` | The moves of the measurement, as commanded and as the planner of the host made them: `movement` (`name` and `version` of what computed them), `direction` (unit vector), `time` of the first one in the clock of the printer, as the times of the samples, and `count` | Below |
 | `details` | What is known at the end of the measurement: `printer`, `sensor`, `test`, `steady_periods`, `shaketune_version` | None |
 | `end` | | None |
 
-- The first line is `start`. Then each measurement is a `measurement`, its `samples`, and at most one `details`. The
-  last chunk is `end`.
+- The first line is `start`. Then each measurement is a `measurement`, its `samples`, at most one `segments` and at
+  most one `details`. The last chunk is `end`.
 - Without `end`, the recording is truncated. A measurement is complete when a `details`, another `measurement` or `end`
   follows its samples.
 - `subject` is `{"type": "axis", "value": "x"}` (`x`, `y` or `z`), `{"type": "belt", "value": "a"}` (`a`, `b`, `x` or
@@ -52,6 +54,17 @@ columns = [times[byte::8] for byte in range(8)] + [batch[column::4].tobytes() fo
 data = compressor.compress(b''.join(columns)) + compressor.flush(zlib.Z_SYNC_FLUSH)
 file.write(json.dumps({'chunk': 'samples', 'count': len(batch) // 4, 'size': len(data)}).encode() + b'\n' + data)
 ```
+
+## Segments
+
+A segment is a constant acceleration for some time: three 64-bit floating point numbers in little-endian order, its
+start speed in mm/s, its acceleration in mm/s² and its duration in seconds. Speeds and accelerations are along
+`direction`, and a segment without speed and acceleration is a rest. The segments follow each other from `time`, so
+each sample is matched with the commanded move by its own time. The data of the chunk is one complete zlib stream of
+all the start speeds, then all the accelerations, then all the durations.
+
+The program only writes this chunk once the planner of the host made these moves: it compares them during the test,
+and stops when they differ. A reader that does not know the chunk skips it.
 
 ## Changes of the format
 

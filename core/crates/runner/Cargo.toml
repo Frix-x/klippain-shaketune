@@ -1,0 +1,19 @@
+[package]
+name = "shaketune-runner"
+description = "Runs a test of Shake&Tune on a real printer, from outside the host, with plain G-code"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+# Writes the samples of a recording as the core reads them
+miniz_oxide = "0.8"
+serde.workspace = true
+serde_json.workspace = true
+shaketune-core.workspace = true
+
+[lints]
+workspace = true

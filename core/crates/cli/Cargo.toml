@@ -13,13 +13,16 @@ name = "shaketune"
 path = "src/main.rs"
 
 [dependencies]
+serde.workspace = true
 serde_json.workspace = true
 shaketune-core.workspace = true
+shaketune-runner.workspace = true
+# Ctrl-C or the end of Moonraker must stop the moves and restore the printer, and the standard library has no signals
+signal-hook = { version = "0.3", default-features = false }
 
 [dev-dependencies]
 miniz_oxide = "0.8"
 ruzstd = "0.9"
-serde.workspace = true
 
 [lints]
 workspace = true

@@ -16,6 +16,11 @@ def test_the_core_is_checked_with_the_pages_of_its_detectors():
     assert changed('docs/issues/resonance_at_range_end.md') == {'core', 'documents'}
 
 
+def test_the_moves_of_the_runner_are_checked_in_the_planners_of_the_hosts():
+    assert changed('core/crates/runner/src/moves/sweep.rs') == {'core', 'host'}
+    assert changed('tests/host/test_moves.py') == {'host'}
+
+
 def test_the_files_that_decide_a_build_need_the_build():
     assert changed('core/Cargo.lock') == {'core', 'dist', 'dependencies'}
     assert changed('tools/dist.py') == {'tools', 'dist', 'installer'}

@@ -20,13 +20,22 @@ core/                     Rust workspace
     findings/  result.rs  one file per detector, and what is stored
   crates/core/tests/      equality.rs (same results as version 7.1), choices.rs (deliberate choices that look like mistakes), ...
     references/           results of version 7.1, made by tools/references.py; sources.json says from which commits
+  crates/runner/src/      a test on a real printer. lib.rs lists the modules in the order of their layers
+    moves/                one file per test: its parameters, what is proposed for them, its moves as segments
+    gcode.rs  planner.rs  segments to lines and pieces; what the planner of a host makes of lines
+    envelope.rs           the check of the lines as text, before anything is sent. It knows nothing of moves/ and gcode.rs
+    host.rs  session.rs   the API socket of the host: the only file that talks to it, and the requests of a test
+    run.rs                the steps of a test, and `restore`; follow.rs, recorder.rs, journal.rs, printer.rs help it
+    events.rs  error.rs   what the program says: the only description of its events, and the codes of the refusals
+  crates/runner/tests/    run.rs against the fake host of common/; moves.rs with random and hostile values
   crates/cli/             the program `shaketune`
   crates/wasm/            the JavaScript interface
 docs/                     user documentation; docs/issues/<id>.md, one page per detector
 install.py                the installer: detect() reads, plan() gives the steps as data, apply() runs them with a journal
 klipper_stub/             module of the hosts that only accepts the [shaketune] section of version 7
-tests/host/               G-code in the real planners of the hosts: conftest.py (run_gcode), moves_recorder.py (host module)
-                          test_stub.py loads klipper_stub in a copy of the host
+tests/host/               G-code in the real planners of the hosts: conftest.py (run_gcode), moves_recorder.py (host module),
+                          test_moves.py (the lines of `shaketune moves` for every test),
+                          test_stub.py (loads klipper_stub in a copy of the host)
 tests/installer/          conftest.py builds a printer in a temporary home; stand_in/ plays Moonraker and the host
   screens/                what the installer shows in each case, compared by the tests
   data/component/         a Moonraker component with only what the installer expects from the real one
@@ -49,6 +58,11 @@ tools/
 - **Errors, never panics.** A file from a user can contain anything. `unwrap`, `expect` and `panic!` are refused outside of the tests.
 - **Old files stay readable.** Recordings of versions 5 to 8 must load. Adding a field to a result is free; changing the meaning of one increases `SCHEMA`. `tests/references/schema.json` has the names and types of every field: a test fails when they change, and tells how to update it.
 - **A file can come from anyone.** `recording/mod.rs` has the limits of what is read. A recording whose end is missing gets the `truncated` warning.
+- **Nothing is sent before it is checked as text, and nothing is changed before the way back is written.** A new kind of line needs its rule in `envelope.rs`, with lines that break it. A new setting that a test changes needs its line in the journal, and the fake host must know it.
+- **A script that was sent will run**, even when the program left: the hosts drop none. What undoes it is sent behind it, and waited for. The host only tells a state when it changes: what listens must never miss a message.
+- **The speed limit and the Z limits of a printer are never raised.** A test that needs more is refused with a code. The limits that a test cannot pass, whatever its parameters, are in `machine.rs`.
+- **A test starts now or is refused**, and nothing homes by itself. Only `host.rs` talks to a host.
+- **Samples are written as they arrive**, never kept: the program runs on boards with little memory.
 - **Support both hosts**, in the versions listed in `.github/workflows/checks.yml`. Detect features, not version numbers.
 - **A dependency needs a reason.** The tools only use the standard library of Python.
 - **The installer runs on machines that nobody sees.** One file, standard library only, Python 3.8, never root. It changes nothing before its question, and every change is written in the journal before it is made, with an undo that can run twice. A new step needs its undo, a failure test and a kill test. Its texts are for people who do not know git: short, calm, and they say how to go back.
@@ -65,7 +79,10 @@ cargo fmt --all
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace           # add "--test equality -- --nocapture" to see the differences with version 7.1
 cargo run --release -p shaketune-cli -- analyze '{"kind": "input_shaper"}' recording.stdata result.json
+cargo run --release -p shaketune-cli              # the usage, with the requests of `run` and `moves`
 ```
+
+The tests of the runner start a fake host whose clock counts its own ticks, 16 times faster than a real one: they take a minute, and a busy processor only makes them longer.
 
 ```bash
 ruff check && ruff format --check        # the Python files
@@ -81,6 +98,7 @@ Host tests need a dedicated checkout of the host, because the setup script write
 git clone https://github.com/Klipper3d/klipper /tmp/klipper
 pip install -r /tmp/klipper/scripts/klippy-requirements.txt pytest
 tests/host/setup_host.sh /tmp/klipper
+(cd core && cargo build --release -p shaketune-cli)      # test_moves.py runs `shaketune moves`
 SHAKETUNE_HOST_DIR=/tmp/klipper pytest tests/host
 ```
 
@@ -93,6 +111,8 @@ References of the core, after a change of a host: `pip install -r <(python3 tool
 ## Adding or changing things
 
 - **A new type of test:** a file in `analyses/` with `Parameters`, `Data` and `compute`, then one variant in both enums of `analyses/mod.rs`. The compiler shows the other places.
+- **A new movement, or a change of one:** its file in `crates/runner/src/moves/`, with `Parameters`, `propose` and `plan`, and for a new test one variant in `Test` of `moves/mod.rs`. Add a case in `tests/host/test_moves.py` and in `crates/runner/tests/`. Increase the version of the movement when the same parameters give other segments.
+- **A new event or code of refusal:** `events.rs` or `error.rs`. A code never changes its meaning.
 - **A new detector:** a file in `findings/`, a line in `DETECTORS`, and its page `docs/issues/<id>.md`. A test checks that the page exists.
 - **A new crate:** it must pass `cargo deny check`, and its licence goes to `THIRD-PARTY.md` by itself.
 - **A new built file:** `tools/dist.py`. Every file of `dist/` is in `manifest.json` with its SHA-256.

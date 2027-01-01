@@ -7,8 +7,9 @@ from typing import NamedTuple
 
 import pytest
 
-HOST_TIMEOUT = 120  # seconds
-START = 'X=125 Y=125 Z=20'  # the printer is not homed: its position is given to it
+HOST_TIMEOUT = 300  # seconds
+START = (125, 125, 20)  # the printer is not homed: its position is given to it
+ROOT = Path(__file__).parents[2]
 
 
 class Move(NamedTuple):
@@ -36,6 +37,13 @@ class Move(NamedTuple):
     def end_speed(self):
         return self.cruise_speed - self.accel * self.decel_time
 
+    @property
+    def end(self):
+        distance = (self.start_speed + self.cruise_speed) / 2 * self.accel_time + self.cruise_speed * self.cruise_time
+        distance += (self.cruise_speed + self.end_speed) / 2 * self.decel_time
+        start, direction = self[4:7], self[7:10]
+        return tuple(position + distance * part for position, part in zip(start, direction))
+
 
 @pytest.fixture(scope='session')
 def host_dir():
@@ -45,16 +53,34 @@ def host_dir():
     return Path(path).resolve()
 
 
+@pytest.fixture(scope='session')
+def has_limited_kinematics(host_dir):
+    """Kalico has kinematics with a limit for each axis"""
+    return (host_dir / 'klippy/kinematics/limited_corexy.py').exists()
+
+
+@pytest.fixture(scope='session')
+def program():
+    """The program `shaketune`, built by `cargo build --release -p shaketune-cli`"""
+    path = os.environ.get('SHAKETUNE_PROGRAM', ROOT / 'core/target/release/shaketune')
+    assert Path(path).exists(), f'{path} is missing: build it, or give another one in SHAKETUNE_PROGRAM'
+    return path
+
+
 @pytest.fixture
 def run_gcode(host_dir, tmp_path):
     """Run G-code lines in the real host, from the START position, and return the moves that its planner made"""
 
-    def run(*lines):
+    def run(*lines, kinematics='corexy', size=250, start=START):
         config_file, gcode_file, moves_file = (tmp_path / name for name in ('printer.cfg', 'test.gcode', 'moves.json'))
         config = (Path(__file__).parent / 'printer.cfg').read_text()
+        config = config.replace('kinematics: corexy', f'kinematics: {kinematics}').replace(
+            'position_max: 250', f'position_max: {size}'
+        )
         config_file.write_text(f'{config}\n[moves_recorder]\npath: {moves_file}\n')
         moves_file.unlink(missing_ok=True)
-        gcode_file.write_text('\n'.join([f'SET_KINEMATIC_POSITION {START}', *lines, 'SAVE_MOVES']) + '\n')
+        position = 'X={} Y={} Z={}'.format(*start)
+        gcode_file.write_text('\n'.join([f'SET_KINEMATIC_POSITION {position}', *lines, 'SAVE_MOVES']) + '\n')
 
         command = [sys.executable, 'klippy/klippy.py', config_file, '-i', gcode_file, '-l', tmp_path / 'klippy.log']
         command += ['-o', os.devnull, '-d', 'out/klipper.dict']
