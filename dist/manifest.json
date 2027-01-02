@@ -1,0 +1,26 @@
+{
+  "version": "next@ff4e5046",
+  "core": {
+    "sources": "cf7953ae197085f21e23f15048437fe87e530bdc8a15211548907354ce828f71",
+    "core_version": "0.3.0",
+    "recording_format": 2,
+    "schemas": {
+      "axes_map": 1,
+      "belts": 1,
+      "input_shaper": 1,
+      "static_frequency": 1,
+      "vibrations_profile": 2
+    }
+  },
+  "files": {
+    "THIRD-PARTY.md": "4a9b8d03d9318e322dd25eb2e5db54bbaecedd3a1547b0c9d48b913f4c1218a3",
+    "bin/aarch64/shaketune": "5f379d90c0d3e279135c13cfd2371427d682170d9c8da31e5b8a80dbbb0346e3",
+    "bin/armv7/shaketune": "3aa235f224c329bc4bad35454d6855821d1c18e32a7928d31441b24709fea370",
+    "bin/x86_64/shaketune": "bd6d2cdd09e78557f95d233af8d53eec88bc311b34d6ac619e0aee886b7f58d8",
+    "wasm/shaketune_wasm.d.ts": "7fefe29bd20450d60e719637e346078d85fc0615c1dcf7c3ffefe2413ae4992c",
+    "wasm/shaketune_wasm.js": "01c4fc39afec060e609033f17125b29381493c82af593d415787b8ff310bb722",
+    "wasm/shaketune_wasm_bg.wasm": "73ed833d7315cc077203aa3df438e7200c7cb70c70cb95ee53d742bc9851c85a",
+    "wasm/shaketune_wasm_bg.wasm.d.ts": "223f58a383c56566983c00d8f03503831ea1da3cb626fed23045f3523ab28105",
+    "wasm/shaketune_wasm_bg.wasm.gz": "95ac80bd748fa82ec23df40948bacf2e79ee9f6510e6d61a04524103c798f85e"
+  }
+}

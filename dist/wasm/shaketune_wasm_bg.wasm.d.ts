@@ -1,0 +1,30 @@
+/* tslint:disable */
+/* eslint-disable */
+export const memory: WebAssembly.Memory;
+export const advised_accel: (a: any) => [number, number, number];
+export const advised_filter: (a: any, b: any) => [number, number, number];
+export const advised_speed: (a: any, b: number) => [number, number, number];
+export const alike: (a: number, b: number, c: number) => number;
+export const analyze: (a: number, b: number, c: number, d: number) => [number, number, number, number];
+export const compare_axes: (a: any, b: any) => [number, number, number];
+export const compare_settings: (a: any) => [number, number, number];
+export const compare_values: (a: any, b: number, c: number, d: number, e: number) => [number, number, number];
+export const energies_map: (a: any, b: any, c: any) => [number, number, number, number];
+export const filters: (a: any, b: any, c: any, d: number) => [number, number, number];
+export const limits: () => [number, number, number];
+export const noise_at: (a: any, b: number) => [number, number, number, number];
+export const ringing: (a: any, b: any, c: any, d: number) => [number, number, number];
+export const ringing_curve: (a: any, b: any, c: any, d: number, e: any, f: number, g: number) => [number, number, number, number];
+export const shaper: (a: any, b: any, c: any) => [number, number, number];
+export const shaper_response: (a: any, b: any, c: number, d: number) => [number, number, number, number];
+export const version: () => [number, number];
+export const vibrations_left: (a: any, b: any) => [number, number, number];
+export const wall: (a: any, b: any, c: any, d: number, e: number, f: number, g: number) => [number, number, number, number];
+export const __wbindgen_malloc: (a: number, b: number) => number;
+export const __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
+export const __wbindgen_free: (a: number, b: number, c: number) => void;
+export const __wbindgen_exn_store: (a: number) => void;
+export const __externref_table_alloc: () => number;
+export const __wbindgen_externrefs: WebAssembly.Table;
+export const __externref_table_dealloc: (a: number) => void;
+export const __wbindgen_start: () => void;
