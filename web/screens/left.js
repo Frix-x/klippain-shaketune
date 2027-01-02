@@ -3,8 +3,11 @@
 import { html, nothing } from '../vendor/lit-html.js';
 import { failureText } from '../app/failures.js';
 import { SLOTS } from '../printer/source.js';
-import { review } from '../review/signs.js';
+import { MEASUREMENTS } from '../measurements/index.js';
+import { GOALS, GOAL_ORDER, goalOf, goalSign } from '../review/goals.js';
+import { openItemsOf, review } from '../review/signs.js';
 import { duration, fill, hasText, significant, t } from '../text.js';
+import { copyLine } from './copy.js';
 import { signIcon } from './signs.js';
 
 /** @typedef {import('../app/store.js').State} State */
@@ -68,21 +71,67 @@ function verdict({ printer, docs }, actions) {
  * @returns {string}
  */
 function formatValue(value) {
-  if (typeof value === 'number') return significant(value, 6);
+  // As it is typed: no separator of thousands
+  if (typeof value === 'number') return String(+value.toPrecision(6));
   if (Array.isArray(value)) return value.map((item) => formatValue(item?.angle ?? item)).join(', ');
   return String(value);
 }
 
-/** @param {Proposal} proposal */
-function testValues({ test = { kind: '' }, reasons = {} }) {
+/**
+ * The value that a field holds, or undefined when it is not one: a number, or the three numbers of a place
+ * @param {string} text
+ * @param {unknown} proposed
+ */
+function readValue(text, proposed) {
+  if (typeof proposed === 'string') return text.trim() || undefined;
+  const numbers = text.split(',').map((part) => Number(part.trim()));
+  if (text.trim() === '' || numbers.some((one) => !Number.isFinite(one))) return undefined;
+  return Array.isArray(proposed) ? (numbers.length === proposed.length ? numbers : undefined) : numbers.length === 1 ? numbers[0] : undefined;
+}
+
+/**
+ * The values of a test: each one can be changed, and the program is what accepts it or not
+ * @param {State} state
+ * @param {Actions} actions
+ * @param {Slot} slot
+ * @param {Proposal} proposal
+ */
+function testValues({ changes, printer }, actions, slot, { test = { kind: '' }, reasons = {} }) {
   const label = (/** @type {string} */ name) => (hasText(`parameter.${name}`) ? t(`parameter.${name}`) : name);
-  const values = Object.entries(test).filter(([name]) => name !== 'kind');
+  const changed = changes[slot] ?? {};
+  // What only the user says of a held frequency has its own fields above
+  const hidden = slot === 'hold' ? ['kind', 'axis', 'frequency'] : ['kind'];
+  const values = Object.entries(test).filter(([name]) => !hidden.includes(name));
+  const refused = printer.lastEnd?.slot === slot ? printer.lastEnd.failure : null;
+  const isEditable = (/** @type {unknown} */ value) => typeof value !== 'object' || (Array.isArray(value) && value.every((one) => typeof one === 'number'));
+  const row = (/** @type {[string, unknown]} */ [name, proposed]) => {
+    const isChanged = name in changed;
+    const change = (/** @type {Event} */ event) => {
+      const field = /** @type {HTMLInputElement} */ (event.target);
+      const value = readValue(field.value, proposed);
+      // What is not a value is not kept: the field shows again what the test will use
+      if (value === undefined) field.value = formatValue(isChanged ? changed[name] : proposed);
+      else actions.setValue(slot, name, formatValue(value) === formatValue(proposed) ? undefined : value);
+    };
+    return html`<div ?data-changed=${isChanged}>
+      <dt><label for=${`value-${slot}-${name}`}>${label(name)}</label></dt>
+      <dd>
+        ${isEditable(proposed)
+          ? html`<input id=${`value-${slot}-${name}`} name=${name} inputmode=${typeof proposed === 'string' ? 'text' : 'decimal'} .value=${formatValue(isChanged ? changed[name] : proposed)} @change=${change} />`
+          : formatValue(proposed)}
+        ${isChanged ? html`<small>${t('measure.proposed_value', { value: formatValue(proposed) })}</small>` : nothing}
+        ${refused?.values.name === name ? html`<small class="refused" role="alert">${failureText(refused).what}</small>` : nothing}
+      </dd>
+    </div>`;
+  };
+  const count = Object.keys(changed).length;
   return html`
-    <details class="values">
-      <summary>${t('measure.values')}</summary>
+    <details class="values" ?open=${count > 0 || undefined}>
+      <summary>${t('measure.values')}${count ? html`<mark>${t('measure.changed')}</mark>` : nothing}</summary>
       <dl>
-        ${values.map(([name, value]) => html`<div><dt>${label(name)}</dt><dd>${formatValue(value)}</dd></div>`)}
+        ${values.map(row)}
       </dl>
+      ${count ? html`<button type="button" class="btn quiet" data-do="proposed-values" @click=${() => actions.resetValues(slot)}>${t('measure.proposed')}</button>` : nothing}
       <p class="soft">
         ${Object.entries(reasons).map(([name, reason]) => html`${label(name)}: ${hasText(`reason.${reason}`) ? t(`reason.${reason}`) : reason}.<br />`)}
       </p>
@@ -104,45 +153,49 @@ function running(run) {
 }
 
 /**
- * Why the button is not there, or the button
+ * Why no test can start now, whatever the test
+ * @param {State['printer']} printer
+ */
+function generalRefusal(printer) {
+  if (!printer.canStart) return { what: t('measure.read_only'), todo: '' };
+  if (printer.link !== 'ready') return { what: t(`link.${printer.link}.short`), todo: '' };
+  if (printer.run) return { what: printer.run.slot ? t('measure.busy', { name: t(`slot.${printer.run.slot}.name`) }) : t('restore.running'), todo: '' };
+  if (printer.versions) return { what: t('measure.versions'), todo: '' };
+  if (printer.needsRestore) return { what: t('measure.restore_first'), todo: '' };
+  return printer.blocked ? failureText(printer.blocked) : null;
+}
+
+/**
+ * The button that starts the test of a slot, or why this printer cannot run it
  * @param {State} state
  * @param {Actions} actions
+ * @param {Slot} slot
  */
-function startOf({ printer, view }, actions) {
-  const slot = view.stop;
+function startOf(state, actions, slot) {
+  const { printer } = state;
   const proposal = printer.proposals[slot];
-  if (!printer.canStart) return html`<p class="soft">${t('measure.read_only')}</p>`;
-  if (printer.link !== 'ready') return html`<p class="soft" role="status">${t(`link.${printer.link}.short`)}</p>`;
-  if (printer.run) {
-    const { slot: busy } = printer.run;
-    return html`<p class="soft">${busy ? t('measure.busy', { name: t(`slot.${busy}.name`) }) : t('restore.running')}</p>`;
-  }
-  const refusal = printer.versions
-    ? { what: t('measure.versions'), todo: '' }
-    : printer.needsRestore
-      ? { what: t('measure.restore_first'), todo: '' }
-      : printer.blocked
-        ? failureText(printer.blocked)
-        : proposal?.unavailable
-          ? failureText({ code: proposal.unavailable, values: proposal.values ?? {} })
-          : !proposal?.test
-            ? { what: t('measure.no_proposal'), todo: '' }
-            : null;
+  const refusal = proposal?.unavailable
+    ? failureText({ code: proposal.unavailable, values: proposal.values ?? {} })
+    : !proposal?.test
+      ? { what: t('measure.no_proposal'), todo: '' }
+      : null;
   if (refusal) return html`<p class="refusal" data-refusal><b>${refusal.what}</b> ${refusal.todo}</p>`;
-  const label = t(printer.results[slot] ? 'measure.again' : 'measure.start', { time: duration(proposal?.seconds ?? 0) });
+  const values = { name: t(`slot.${slot}.name`), time: duration(proposal?.seconds ?? 0) };
   const start = (/** @type {SubmitEvent} */ event) => {
     event.preventDefault();
     const chosen = new FormData(/** @type {HTMLFormElement} */ (event.target));
     const frequency = Number(chosen.get('frequency'));
     actions.start(slot, chosen.has('frequency') ? { axis: chosen.get('axis'), frequency } : undefined);
   };
+  // The time is the one of the proposed values. The program says the one of the changed values when it starts
+  const isChanged = Object.keys(state.changes[slot] ?? {}).length > 0;
+  const sentence = printer.results[slot] ? (isChanged ? 'measure.again_changed' : 'measure.again') : isChanged ? 'measure.start_changed' : 'measure.start';
   return html`
     <form @submit=${start}>
       ${slot === 'hold' && proposal?.test ? heldChoices(proposal.test, printer.results) : nothing}
-      <button class="go wide" data-do="start">${label}</button>
+      <button class="go wide" data-do="start" data-slot=${slot}>${t(sentence, values)}</button>
     </form>
-    <p class="soft">${t('measure.warning')}</p>
-    ${proposal ? testValues(proposal) : nothing}
+    ${proposal ? testValues(state, actions, slot, proposal) : nothing}
   `;
 }
 
@@ -172,17 +225,76 @@ function heldChoices(test, results) {
 }
 
 /**
+ * One measurement inside a goal or a tool: what it found and what to do, then its test
+ * @param {State} state
+ * @param {Actions} actions
+ * @param {Slot} slot
+ * @param {boolean} isNamed for a goal with several measurements
+ */
+function measurement(state, actions, slot, isNamed) {
+  const { printer, docs } = state;
+  const measured = printer.results[slot];
+  const definition = MEASUREMENTS[slot];
+  const run = printer.run?.slot === slot ? printer.run : null;
+  const advice = measured && definition.advice(measured.result, definition.prepareAdvice ? actions.prepared(measured.result, definition.prepareAdvice) : null);
+  return html`
+    <div class="measurement" data-slot=${slot}>
+      ${isNamed ? html`<h3>${t(`slot.${slot}.name`)}</h3>` : nothing}
+      ${measured
+        ? html`${openItemsOf(slot, printer.results).map((item) => html`<p class="found">${signIcon(item.sign)}<span>${itemSentence(item, docs)}</span></p>`)}
+            <p class="advice">${advice?.words}</p>
+            ${advice?.lines ? copyLine(advice.lines) : nothing}`
+        : nothing}
+      ${run ? running(run) : generalRefusal(printer) ? nothing : startOf(state, actions, slot)}
+    </div>
+  `;
+}
+
+/**
  * @param {State} state
  * @param {Actions} actions
  */
-function measure(state, actions) {
+function goals(state, actions) {
   const { printer, view } = state;
-  const run = printer.run?.slot === view.stop ? printer.run : null;
+  const refusal = generalRefusal(printer);
+  const goal = (/** @type {import('../review/goals.js').Goal} */ id) => {
+    const isOpen = view.goal === id;
+    const sign = goalSign(id, printer.results);
+    // The last goal starts no test of its own: it plays with what the other ones measured
+    const slots = id === 'unicorns' ? [] : GOALS[id];
+    return html`
+      <li class="goal" ?data-open=${isOpen}>
+        <button data-goal=${id} aria-expanded=${isOpen} @click=${() => actions.openGoal(id)}>
+          <span><b>${t(`goal.${id}.name`)}</b><small>${isOpen ? t(`goal.${id}.gives`) : t(`sign.${sign}`)}</small></span>
+          ${signIcon(sign)}
+        </button>
+        ${isOpen
+          ? html`<div class="inside">
+              ${refusal && slots.length && !slots.some((slot) => slot === printer.run?.slot) ? html`<p class="refusal" data-refusal><b>${refusal.what}</b> ${refusal.todo}</p>` : nothing}
+              ${slots.length ? slots.map((slot) => measurement(state, actions, slot, slots.length > 1)) : html`<p class="advice">${t('goal.unicorns.needs')}</p>`}
+              ${slots.length && !refusal ? html`<p class="soft">${t('measure.warning')}</p>` : nothing}
+            </div>`
+          : nothing}
+      </li>
+    `;
+  };
+  return html`<ul class="goals">${GOAL_ORDER.map(goal)}</ul>`;
+}
+
+/**
+ * A tool that serves no goal, as the held frequency: it is there while its stop is in the centre
+ * @param {State} state
+ * @param {Actions} actions
+ */
+function tool(state, actions) {
+  const { printer, view } = state;
+  const refusal = generalRefusal(printer);
   return html`
     <section class="card measure" aria-labelledby="measure-title">
       <h2 id="measure-title">${t(`slot.${view.stop}.name`)}</h2>
       <p class="purpose">${t(`slot.${view.stop}.purpose`)}</p>
-      ${run ? running(run) : startOf(state, actions)}
+      ${refusal ? html`<p class="refusal" data-refusal><b>${refusal.what}</b> ${refusal.todo}</p>` : nothing}
+      ${measurement(state, actions, view.stop, false)}
     </section>
   `;
 }
@@ -192,5 +304,7 @@ function measure(state, actions) {
  * @param {Actions} actions
  */
 export function left(state, actions) {
-  return html`<aside id="left" aria-label=${t('left.label')}>${verdict(state, actions)}${measure(state, actions)}</aside>`;
+  return html`<aside id="left" aria-label=${t('left.label')}>
+    ${verdict(state, actions)}${goals(state, actions)}${state.view.part || goalOf(state.view.stop) ? nothing : tool(state, actions)}
+  </aside>`;
 }

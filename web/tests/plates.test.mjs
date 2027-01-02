@@ -7,6 +7,7 @@ import test from 'node:test';
 import { SCALES } from '../app/view.js';
 import * as drawing from '../graphs/drawing.js';
 import { visibleRange } from '../graphs/plate.js';
+import { live } from '../graphs/plates/live.js';
 import { createPlot, valueAt } from '../graphs/plot.js';
 import { MEASUREMENTS } from '../measurements/index.js';
 import { SLOTS } from '../printer/source.js';
@@ -77,10 +78,28 @@ test('no two texts of a graph are written on each other, at any size', () => {
   assert.deepEqual(faults, []);
 });
 
+test('a test that runs is drawn on the axes of its result, also from a frame that says little', () => {
+  const freqs = results.belts.data.freqs;
+  const [first, second] = results.belts.data.belts.map((belt) => ({ measurement: `belt_${belt.belt}`, subject: { type: 'belt', value: belt.belt }, seconds: 30, freqs, psd: belt.psd }));
+  const drawn = draw(live, { now: second, before: first, highest: Math.max(...first.psd) }, { extra: 35 });
+  assert.ok(['Belt A', 'Belt B', 'now, about 35 Hz', '200 Hz'].every((words) => drawn.words.includes(words)), drawn.words);
+  // What the stand-in of the tests of the component sends: no subject, and no frequency that is known
+  draw(live, { now: { measurement: 'axis_x', seconds: 1, freqs: { start: 0, step: 0.5, len: 400 }, psd: Array(400).fill(0.125) }, before: null, highest: 0.125 }, {});
+});
+
 test('the graphs of one test share their axis, so that they zoom and read together', () => {
   assert.equal(MEASUREMENTS.y.drawer.plate.axis, MEASUREMENTS.y.main.axis);
   assert.equal(MEASUREMENTS.motors.drawer.plate.axis, MEASUREMENTS.motors.main.axis);
-  assert.equal(MEASUREMENTS.belts.drawer.plate.axis, null);
+  // One belt against the other has no axis of frequencies, and still reads them: at the point of the curve
+  const cross = MEASUREMENTS.belts.drawer.plate;
+  assert.equal(cross.axis, MEASUREMENTS.belts.main.axis);
+  const read = draw(cross, results.belts, { cursor: 51.7 });
+  assert.ok(read.words.includes('51.7 Hz') && read.drawn.axis === null);
+  const { psd } = results.belts.data.belts[0];
+  const highest = psd.indexOf(Math.max(...psd));
+  const frequency = highest * results.belts.data.freqs.step;
+  // The highest point of both belts is at the top right of the graph
+  assert.ok(Math.abs(read.drawn.pick(BOX.width - 30, 40) - frequency) < 3, `${read.drawn.pick(BOX.width - 30, 40)} is not near ${frequency}`);
   assert.deepEqual(visibleRange([0, 200], [20, 80]), { min: 20, max: 80 });
   assert.deepEqual(visibleRange([0, 200], [150, 900]), { min: 150, max: 200 });
   assert.deepEqual(visibleRange([0, 200], [300, 400]), { min: 0, max: 200 });
@@ -121,14 +140,14 @@ test('a result without the fields that came later is still drawn, with its value
 test('the values beside a graph and behind it are the ones of the result', () => {
   const factsOf = (slot) => Object.fromEntries(MEASUREMENTS[slot].facts(results[slot]).map((fact) => [fact.label, fact.value]));
   assert.deepEqual(factsOf('y'), { Resonance: '35.6 Hz', 'Damping ratio': '0.082', 'Advised input shaper': 'MZV 35.6 Hz', 'Highest acceleration': '3,700 mm/s²' });
-  assert.equal(factsOf('belts')['Belts score'], '94 · excellent');
+  assert.equal(factsOf('belts')['Belts score'], '94% · excellent');
   assert.deepEqual([factsOf('sensor')['axes_map found'], factsOf('sensor')['In the configuration']], ['-z, y, x', 'x,y,z']);
   assert.equal(factsOf('motors')['Motors alike'], '99%');
   assert.equal(factsOf('hold')['Held frequency'], '25.0 Hz');
   const [peaks, shapers] = MEASUREMENTS.y.tables(results.y);
   assert.deepEqual(peaks.rows.map((row) => row[0]), ['35.6 Hz', '58.4 Hz']);
-  assert.deepEqual([shapers.rows.length, shapers.rows[1]], [5, ['MZV 35.6 Hz', '0.1%', '0.161', '3,700']]);
-  assert.deepEqual(SLOTS.map((slot) => MEASUREMENTS[slot].headline(results[slot])), ['-z, y, x', '94', '50.9 Hz', '35.6 Hz', '99%', '25 Hz']);
+  assert.deepEqual([shapers.rows.length, shapers.rows[1]], [5, ['MZV 35.6 Hz', '0.1%', '0.161 mm', '3,700 mm/s²']]);
+  assert.deepEqual(SLOTS.map((slot) => MEASUREMENTS[slot].headline(results[slot])), ['-z, y, x', '94%', '50.9 Hz', '35.6 Hz', '99%', '25 Hz']);
 });
 
 test('a drawn curve goes through every measured point, and adds no peak between two of them', () => {

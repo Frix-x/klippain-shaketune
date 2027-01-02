@@ -224,7 +224,10 @@ label.btn.quiet:hover {
 }
 .go {
   min-height: 46px;
-  padding: 0 20px;
+  padding: 8px 16px;
+  line-height: 1.2;
+  text-align: center;
+  white-space: normal;
   background: var(--cream);
   color: var(--ink);
   font-size: var(--subtitle);

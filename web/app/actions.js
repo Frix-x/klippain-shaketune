@@ -2,6 +2,7 @@
 
 import { createFileSource } from '../printer/file.js';
 import { docAddress, parseDoc } from './docs.js';
+import { goalOf, isGoal, stopOf } from '../review/goals.js';
 import { DEFAULT_VIEW, formatView, parseView } from './view.js';
 
 /** @typedef {import('./store.js').Store} Store */
@@ -38,7 +39,7 @@ export function createActions({ store, core, createSource, readText, history }) 
       store.set({ printer });
       // A file has one result: the page goes to it
       const [only] = /** @type {Slot[]} */ (Object.keys(printer.results));
-      if (printer.source === 'file' && only && only !== store.get().view.stop) show({ stop: only }, 'replaceState');
+      if (printer.source === 'file' && only && (store.get().view.part || only !== store.get().view.stop)) show({ part: false, stop: only, goal: goalOf(only) }, 'replaceState');
       readDocs();
     });
     store.set({ printer: next.state(), closedEnd: null });
@@ -64,9 +65,10 @@ export function createActions({ store, core, createSource, readText, history }) 
    * @param {'pushState' | 'replaceState'} how a new step of the history, or the same one
    */
   function show(changes, how) {
-    const view = { ...store.get().view, ...changes };
+    const before = store.get();
+    const view = { ...before.view, ...changes };
     history[how](null, '', formatView(view));
-    store.set({ view });
+    store.set({ view, kept: view.part || view.stop !== before.view.stop ? null : before.kept });
     readDocs();
   }
 
@@ -75,18 +77,32 @@ export function createActions({ store, core, createSource, readText, history }) 
     readAddress(/** @type {string} */ hash) {
       const previous = store.get().view;
       const view = parseView(hash);
-      store.set({ view });
+      store.set({ view, kept: null });
       if (!source || view.demo !== previous.demo) useSource(createSource(view.demo));
       readDocs();
     },
+    /** The simulated part, in the centre */
+    openPart: () => show({ part: true, doc: null, table: false, zoom: null }, 'pushState'),
     /** @param {Slot} stop */
-    open: (stop) => show({ stop, doc: null, table: false, variant: null, zoom: null }, 'pushState'),
+    open: (stop) => show({ part: false, stop, goal: goalOf(stop) ?? store.get().view.goal, doc: null, table: false, variant: null, zoom: null }, 'pushState'),
+    /**
+     * Open a goal in place, with the measurement that it needs first in the centre. The open one is closed
+     * @param {string} goal
+     */
+    openGoal(goal) {
+      const { view, printer } = store.get();
+      if (view.goal === goal || !isGoal(goal)) return show({ goal: null }, 'pushState');
+      // The last goal plays on the part. The other ones show their measurement, and the centre stays when it has one
+      if (goal === 'unicorns') return show({ goal, part: true, doc: null, table: false, zoom: null }, 'pushState');
+      const stop = !view.part && goalOf(view.stop) === goal ? view.stop : stopOf(goal, printer.results);
+      show({ goal, part: false, stop, ...(stop === view.stop ? {} : { doc: null, table: false, variant: null, zoom: null }) }, 'pushState');
+    },
     /**
      * A finding, on its graph and with its page
      * @param {Slot} stop
      * @param {string} doc
      */
-    openFinding: (stop, doc) => show({ stop, doc, table: false, variant: null, zoom: null }, 'pushState'),
+    openFinding: (stop, doc) => show({ part: false, stop, goal: goalOf(stop) ?? store.get().view.goal, doc, table: false, variant: null, zoom: null }, 'pushState'),
     toggleDrawer: () => show({ drawer: !store.get().view.drawer }, 'pushState'),
     /** @param {string | null} doc */
     openDoc: (doc) => show({ doc }, 'pushState'),
@@ -97,6 +113,8 @@ export function createActions({ store, core, createSource, readText, history }) 
     setVariant: (variant) => show({ variant, zoom: null }, 'replaceState'),
     /** @param {View['zoom']} zoom */
     setZoom: (zoom) => show({ zoom }, 'replaceState'),
+    /** @param {import('./store.js').State['kept']} kept */
+    keep: (kept) => store.set({ kept }),
     /** @param {string | null} demo */
     chooseDemo(demo) {
       show({ ...DEFAULT_VIEW, demo }, 'pushState');
@@ -109,10 +127,24 @@ export function createActions({ store, core, createSource, readText, history }) 
      * @param {Slot} slot
      * @param {{[name: string]: unknown}} [changes] values of the test that the user chose
      */
-    start: (slot, changes) => source?.start(slot, changes),
+    start: (slot, changes) => source?.start(slot, { ...store.get().changes[slot], ...changes }),
+    /**
+     * Change a value of a test, or go back to the proposed one
+     * @param {Slot} slot
+     * @param {string} name
+     * @param {unknown} [value]
+     */
+    setValue(slot, name, value) {
+      const { [name]: _before, ...others } = store.get().changes[slot] ?? {};
+      store.set({ changes: { ...store.get().changes, [slot]: value === undefined ? others : { ...others, [name]: value } } });
+    },
+    /** @param {Slot} slot */
+    resetValues: (slot) => store.set({ changes: { ...store.get().changes, [slot]: {} } }),
     stop: () => source?.stop(),
     restore: () => source?.restore(),
     emergencyStop: () => source?.emergencyStop(),
+    /** @param {boolean} wanted the running test is in the centre of a page that is looked at */
+    watch: (wanted) => source?.watch(wanted),
     closeEnd: () => store.set({ closedEnd: store.get().printer.lastEnd }),
     /**
      * What a graph needs from the core, or null while it is computed. The page is drawn again when it is there

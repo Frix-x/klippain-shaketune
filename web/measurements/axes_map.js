@@ -27,6 +27,11 @@ export const axesMap = {
   },
   // The value as it is written in a configuration: "axes_map: -z,y,x"
   lineFor: (result, finding) => (finding === 'axes_map_differs' && result.data.axes_map ? `axes_map: ${result.data.axes_map.replace(/\s/g, '')}` : null),
+  advice(result) {
+    const line = axesMap.lineFor?.(result, 'axes_map_differs') ?? null;
+    const differs = (result.findings ?? []).some((/** @type {any} */ finding) => finding.id === 'axes_map_differs');
+    return differs ? { words: t('advice.axes_map'), lines: line } : { words: t('advice.nothing'), lines: null };
+  },
   tables(result) {
     return [
       {

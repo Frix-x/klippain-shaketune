@@ -5,13 +5,8 @@ import { parse } from '../vendor/marked.js';
 import { MEASUREMENTS } from '../measurements/index.js';
 import { itemsOf } from '../review/signs.js';
 import { t } from '../text.js';
+import { copyLine } from './copy.js';
 import { itemSentence } from './left.js';
-
-/** Put a line in the clipboard, and say so on the button that was pressed */
-async function copy(/** @type {string} */ line, /** @type {HTMLElement} */ button) {
-  await navigator.clipboard.writeText(line);
-  button.textContent = t('doc.copied');
-}
 
 /**
  * @param {import('../app/store.js').State} state
@@ -32,12 +27,8 @@ export function doc({ view, docs, printer }, actions) {
         <button class="btn" data-do="close-doc" @click=${() => actions.openDoc(null)}>${t('doc.close')}</button>
       </header>
       ${item ? html`<p class="lead">${itemSentence(item, docs)}</p>` : nothing}
-      ${line
-        ? html`<div class="line">
-            <pre>${line}</pre>
-            <button class="btn" data-do="copy" @click=${(/** @type {Event} */ event) => copy(line, /** @type {HTMLElement} */ (event.currentTarget))}>${t('doc.copy')}</button>
-          </div>`
-        : nothing}
+      ${line ? copyLine(line) : nothing}
+      ${view.doc === 'two_peaks' ? html`<button class="btn" data-do="find-what-moves" @click=${() => actions.open('hold')}>${t('doc.find_what_moves')}</button>` : nothing}
       ${body}
     </aside>
   `;

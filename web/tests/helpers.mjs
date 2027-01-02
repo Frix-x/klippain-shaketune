@@ -46,5 +46,6 @@ export async function loadCore() {
   return {
     analyze: guarded((recording, parameters) => JSON.parse(module.analyze(recording, JSON.stringify(parameters)))),
     energiesMap: guarded((motorEnergies, speeds, angles) => module.energies_map(motorEnergies, speeds, angles)),
+    advisedFilter: guarded((result, current) => module.advised_filter(result, current)),
   };
 }

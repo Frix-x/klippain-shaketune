@@ -59,6 +59,8 @@ const MANIFEST = 'manifest.json';
 
 const RETRY_MS = 2000;
 const ANSWER_MS = 20000;
+// The component sends frames for 30 s after they were asked for: they are asked again before that
+const WATCH_MS = 10000;
 const PRINTING_STATES = ['printing', 'paused'];
 // The refusals of the component: the message of an error of Moonraker with the status 409
 const REFUSALS = ['busy', 'not_built', 'no_program', 'program_changed'];
@@ -84,7 +86,7 @@ export function blockedBy(printer) {
  * @param {number} now clock of the page, in ms
  */
 export function runOf(program, now) {
-  let run = startRun(program.test ? slotOfTest(program.test) : null, program.run);
+  let run = startRun(program.test ? slotOfTest(program.test) : null, program.run, program.test);
   for (const event of [program.hello, program.status, program.measurement, program.result, program.error]) {
     if (event) run = applyEvent(run, event, now).run;
   }
@@ -119,6 +121,8 @@ export function createMoonraker(network) {
   // The runs whose end this page told already
   /** @type {Set<string>} */
   const ended = new Set();
+  /** @type {ReturnType<typeof setInterval> | null} */
+  let watching = null;
   /** @type {Promise<void> | null} */
   let refreshing = null;
   let mustRefreshAgain = false;
@@ -354,11 +358,11 @@ export function createMoonraker(network) {
    * Start a program of the component, which answers with the identifier of its run or refuses with a code
    * @param {string} method
    * @param {Slot | null} slot
-   * @param {object} [params]
+   * @param {{test: import('./source.js').Test}} [params]
    */
   function startProgram(method, slot, params) {
     if (holder.state().run) return;
-    holder.set({ run: startRun(slot), lastEnd: null, failure: null });
+    holder.set({ run: startRun(slot, null, params?.test), lastEnd: null, failure: null });
     call(method, params).then(
       (answer) => {
         const run = holder.state().run;
@@ -392,8 +396,16 @@ export function createMoonraker(network) {
     emergencyStop() {
       call('printer.emergency_stop').catch(() => {});
     },
+    watch(wanted) {
+      if (wanted === (watching !== null)) return;
+      if (watching) clearInterval(watching);
+      const ask = () => call('server.shaketune.watch').catch(() => {});
+      watching = wanted ? setInterval(ask, WATCH_MS) : null;
+      if (wanted) ask();
+    },
     close() {
       closed = true;
+      if (watching) clearInterval(watching);
       if (retry) clearTimeout(retry);
       socket?.close();
     },

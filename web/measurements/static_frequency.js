@@ -19,6 +19,7 @@ export const staticFrequency = {
       { label: t('fact.duration'), value: `${number(times.start + (times.len - 1) * times.step, 1)} ${t('graph.seconds')}` },
     ];
   },
+  advice: () => ({ words: t('advice.held'), lines: null }),
   tables(result) {
     const { times, energy } = result.data;
     return [

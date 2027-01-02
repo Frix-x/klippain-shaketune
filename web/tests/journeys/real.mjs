@@ -41,6 +41,7 @@ try {
   const slow = { kind: 'input_shaper', axis: 'x', frames: 60, interval: 0.05 };
   call('server.shaketune.start', { test: slow });
   await check('a test started elsewhere is followed, with its progress', `${STATE}.printer.run?.step === 'measuring' && ${shown('.now progress')} && ${shown('[data-do="stop"]')}`);
+  await check('its curve is drawn from the frames that the page asked for', `!!${STATE}.printer.run?.live && shaketunePage.figures().some((one) => one.plate === 'live')`);
   await check('its result is read from the files of the printer', `!!${STATE}.printer.results.x`);
   await check('the end of the program frees the page, with no message', `${STATE}.printer.run === null && ${STATE}.printer.lastEnd?.failure === null && !${shown('#banner')}`);
 

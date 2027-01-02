@@ -28,6 +28,20 @@ export const inputShaper = {
         : []),
     ];
   },
+  // The core says which input shaper to use. The page does not know the one of the printer: it asks as for none
+  prepareAdvice(result, core) {
+    const { data } = result;
+    const axis = { host: data.host, damping_ratio: data.damping_ratio, resonances: data.resonances?.list ?? [] };
+    const measured = { freqs: data.freqs, psd_sum: data.psd_sum, shapers: data.shapers, recommendations: data.recommendations };
+    return core.advisedFilter({ ...axis, ...measured }, { shaper: 'none', freq: 0 });
+  },
+  advice(result, advice) {
+    const axis = result.data.subject?.value;
+    if (!advice?.filter || !axis) return { words: t('advice.shaper_wait'), lines: null };
+    const { shaper, freq, damping_ratio: damping } = advice.filter;
+    const lines = [`shaper_type_${axis}: ${shaper}`, `shaper_freq_${axis}: ${number(freq, 1)}`, `damping_ratio_${axis}: ${number(damping ?? result.data.damping_ratio, 3)}`];
+    return { words: t('advice.shaper'), lines: lines.join('\n') };
+  },
   tables(result) {
     const { data } = result;
     const power = (/** @type {number} */ index) => significant(data.psd_sum[index], 3);
@@ -43,8 +57,8 @@ export const inputShaper = {
         rows: (data.shapers ?? []).map((/** @type {any} */ shaper) => [
           shaperName(shaper),
           `${number(shaper.vibrations * 100, 1)}%`,
-          number(shaper.smoothing, 3),
-          significant(shaper.max_accel, 2),
+          `${number(shaper.smoothing, 3)} mm`,
+          `${significant(shaper.max_accel, 2)} ${t('unit.accel')}`,
         ]),
       },
     ];

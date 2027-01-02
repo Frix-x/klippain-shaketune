@@ -27,6 +27,10 @@ export const vibrationsProfile = {
       ...(data.motor_resonance ? [{ label: t('fact.motors_resonance'), value: `${number(data.motor_resonance.freq, 0)} ${t('graph.hz')}` }] : []),
     ];
   },
+  advice(result) {
+    const quiet = (result.data.quiet_speeds ?? []).map(range).join(', ');
+    return { words: quiet ? t('advice.quiet_speeds', { speeds: quiet }) : t('advice.no_quiet_speed'), lines: null };
+  },
   tables(result) {
     const { data } = result;
     return [

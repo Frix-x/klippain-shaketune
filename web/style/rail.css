@@ -60,6 +60,21 @@
   background: none;
   pointer-events: none;
 }
+.stop .cube {
+  flex: 1;
+  min-height: 0;
+  max-height: 44px;
+  align-self: center;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  color: var(--muted);
+}
+/* The part waits for its measurements: it can be opened, and says what it needs */
+.stop[data-waits] {
+  opacity: 0.55;
+}
 .stop .hole {
   flex: 1;
   min-height: 8px;
@@ -84,14 +99,16 @@
     border-radius: 12px;
   }
   .stop .thumb,
+  .stop .cube,
   .stop .hole,
   .stop progress {
     display: none;
   }
+  /* Seven names in the width of a phone */
   .stop .name {
-    gap: 3px;
-    font-size: var(--text-small);
-    font-stretch: 80%;
+    gap: 2px;
+    font-size: 11.5px;
+    font-stretch: 75%;
   }
   .stop .long {
     display: none;
@@ -100,8 +117,8 @@
     display: inline;
   }
   .stop .name .sign {
-    width: 12px;
-    height: 12px;
+    width: 10px;
+    height: 10px;
   }
   .stop[aria-current='true']::after {
     inset: auto 12px 0;

@@ -230,7 +230,9 @@ export async function openBrowser({ width, height, touch = false, calm = false }
       for (const control of document.querySelectorAll('button, select, a, summary, label.btn, st-figure')) {
         if (!isVisible(control) || scrolled(control)) continue;
         const box = control.getBoundingClientRect();
-        if (box.left < -1 || box.right > width + 1 || (width >= 900 && (box.top < -1 || box.bottom > height + 1))) faults.push('outside: ' + name(control));
+        // What a column that scrolls cuts at its edge is not outside of the screen
+        const isCut = control.closest('#left, #doc, .table') !== null;
+        if (box.left < -1 || box.right > width + 1 || (width >= 900 && !isCut && (box.top < -1 || box.bottom > height + 1))) faults.push('outside: ' + name(control));
         const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
         if (hit && !control.contains(hit) && !hit.contains(control)) faults.push('covered: ' + name(control) + ' by ' + name(hit));
       }

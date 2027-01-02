@@ -14,18 +14,19 @@ export const belts = {
   variants: [],
   hasScale: true,
   drawer: { plate: beltsCross, title: 'drawer.belts_cross', note: 'drawer.belts_cross_note', prepare: null },
-  headline: (result) => number(result.data.comparison.score, 0),
+  headline: (result) => `${number(result.data.comparison.score, 0)}%`,
   facts(result) {
     const { data } = result;
     const { comparison } = data;
     return [
-      { label: t('fact.belts_score'), value: `${number(comparison.score, 0)} · ${t(`belts_level.${comparison.score_level}`)}` },
+      { label: t('fact.belts_score'), value: `${number(comparison.score, 0)}% · ${t(`belts_level.${comparison.score_level}`)}` },
       ...(data.belts ?? [])
         .filter((/** @type {any} */ belt) => mainPeak(belt) !== undefined)
         .map((/** @type {any} */ belt) => ({ label: t('fact.belt_peak', { name: belt.belt.toUpperCase() }), value: hz(frequencyAt(data, mainPeak(belt))) })),
       { label: t('fact.stronger_belt'), value: comparison.stronger_belt ? comparison.stronger_belt.toUpperCase() : t('fact.none') },
     ];
   },
+  advice: (result) => ({ words: t('advice.belts', { score: number(result.data.comparison.score, 0), level: t(`belts_level.${result.data.comparison.score_level}`) }), lines: null }),
   tables(result) {
     const { data } = result;
     return [
@@ -38,7 +39,7 @@ export const belts = {
         title: t('table.comparison'),
         columns: [t('table.value'), ''],
         rows: [
-          [t('fact.belts_score'), number(data.comparison.score, 1)],
+          [t('fact.belts_score'), `${number(data.comparison.score, 1)}%`],
           [t('table.strength_ratio'), significant(data.comparison.strength_ratio, 3)],
         ],
       },

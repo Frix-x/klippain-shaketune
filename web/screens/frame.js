@@ -61,7 +61,9 @@ export function createFrame(page, isCalm) {
     const holder = page.querySelector('#page');
     const sheet = /** @type {SVGElement | null} */ (page.querySelector('#sheet'));
     if (!shape || !holder || !sheet) return;
-    sheet.style.height = `${holder.scrollHeight}px`;
+    // Only a narrow page scrolls: there the sheet is as high as what the page holds, without its own height
+    sheet.style.height = '';
+    if (shape.below) sheet.style.height = `${holder.scrollHeight}px`;
     sheet.querySelector('path')?.setAttribute('d', outline(shape.sheet, shape.tab, shape.below));
   }
 
