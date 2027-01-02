@@ -2,13 +2,14 @@
 
 import { html, nothing } from '../vendor/lit-html.js';
 import { SCALES } from '../app/view.js';
+import { live } from '../graphs/plates/live.js';
 import { moves } from '../graphs/plates/moves.js';
 import { MEASUREMENTS } from '../measurements/index.js';
 import { itemsOf } from '../review/signs.js';
 import { dateTime, t } from '../text.js';
 import './figure.js';
 import { itemTitle } from './left.js';
-import { runStrip } from './running.js';
+import { excitedNow, runStrip } from './running.js';
 import { signIcon } from './signs.js';
 
 /** @typedef {import('../app/store.js').State} State */
@@ -173,8 +174,17 @@ export function stage(state, actions) {
     <main id="stage" data-stop=${view.stop} @st-cursor=${shareCursor} @st-zoom=${(/** @type {CustomEvent} */ event) => actions.setZoom(event.detail)}>
       ${header(state, actions)}
       ${run ? runStrip(run) : nothing}
-      ${measured
-        ? graphs(state, actions, measurement, measured.result)
+      ${run?.live
+        ? html`<st-figure
+            class="live"
+            role="img"
+            aria-label=${t('stage.live')}
+            .plate=${live}
+            .result=${run.live}
+            .options=${{ extra: excitedNow(run, printer.proposals[view.stop]?.test) }}
+          ></st-figure>`
+        : measured
+          ? graphs(state, actions, measurement, measured.result)
         : html`<st-figure
             class="moves"
             role="img"

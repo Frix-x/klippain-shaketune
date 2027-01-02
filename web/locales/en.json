@@ -228,6 +228,8 @@
   "table.moment": "Moment",
   "stage.not_measured": "Not measured yet",
   "graph.moves": "The toolhead will move like this",
+  "graph.now": "now, about {freq} Hz",
+  "stage.live": "The vibration measured so far, at each frequency",
   "measuring.axis": "Measuring along {axis}",
   "measuring.belt": "Measuring belt {name}",
   "measuring.speed": "Measuring at {speed} mm/s, in the direction {angle}°",

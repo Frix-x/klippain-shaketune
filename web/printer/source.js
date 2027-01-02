@@ -57,6 +57,7 @@
  * @property {() => void} stop
  * @property {() => void} restore
  * @property {() => void} emergencyStop
+ * @property {(wanted: boolean) => void} watch ask for the spectrum of the test that runs, while it is looked at
  * @property {() => void} close
  */
 

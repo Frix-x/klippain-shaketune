@@ -7,6 +7,7 @@ import test from 'node:test';
 import { SCALES } from '../app/view.js';
 import * as drawing from '../graphs/drawing.js';
 import { visibleRange } from '../graphs/plate.js';
+import { live } from '../graphs/plates/live.js';
 import { createPlot, valueAt } from '../graphs/plot.js';
 import { MEASUREMENTS } from '../measurements/index.js';
 import { SLOTS } from '../printer/source.js';
@@ -75,6 +76,15 @@ test('no two texts of a graph are written on each other, at any size', () => {
     }
   }
   assert.deepEqual(faults, []);
+});
+
+test('a test that runs is drawn on the axes of its result, also from a frame that says little', () => {
+  const freqs = results.belts.data.freqs;
+  const [first, second] = results.belts.data.belts.map((belt) => ({ measurement: `belt_${belt.belt}`, subject: { type: 'belt', value: belt.belt }, seconds: 30, freqs, psd: belt.psd }));
+  const drawn = draw(live, { now: second, before: first, highest: Math.max(...first.psd) }, { extra: 35 });
+  assert.ok(['Belt A', 'Belt B', 'now, about 35 Hz', '200 Hz'].every((words) => drawn.words.includes(words)), drawn.words);
+  // What the stand-in of the tests of the component sends: no subject, and no frequency that is known
+  draw(live, { now: { measurement: 'axis_x', seconds: 1, freqs: { start: 0, step: 0.5, len: 400 }, psd: Array(400).fill(0.125) }, before: null, highest: 0.125 }, {});
 });
 
 test('the graphs of one test share their axis, so that they zoom and read together', () => {

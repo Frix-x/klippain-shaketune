@@ -125,6 +125,8 @@ export function createActions({ store, core, createSource, readText, history }) 
     stop: () => source?.stop(),
     restore: () => source?.restore(),
     emergencyStop: () => source?.emergencyStop(),
+    /** @param {boolean} wanted the running test is in the centre of a page that is looked at */
+    watch: (wanted) => source?.watch(wanted),
     closeEnd: () => store.set({ closedEnd: store.get().printer.lastEnd }),
     /**
      * What a graph needs from the core, or null while it is computed. The page is drawn again when it is there

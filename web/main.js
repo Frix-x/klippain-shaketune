@@ -56,6 +56,8 @@ async function start() {
     drawn = store.get();
     render(page(drawn, actions), root);
     frame.place(before.view.stop !== drawn.view.stop);
+    const { run } = drawn.printer;
+    actions.watch(run !== null && run.slot === drawn.view.stop && document.visibilityState === 'visible');
     moveFocus(before.view.doc, drawn.view.doc);
   }
 
@@ -69,6 +71,7 @@ async function start() {
   store.subscribe(schedule);
   addEventListener('hashchange', () => actions.readAddress(location.hash));
   addEventListener('resize', () => frame.place(false));
+  document.addEventListener('visibilitychange', schedule);
   addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && store.get().view.doc !== null) actions.openDoc(null);
   });

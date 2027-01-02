@@ -44,7 +44,8 @@ export const JOURNEYS = {
     await becomes('the test runs', `${STATE}.printer.run?.step === 'measuring'`);
     await step('running');
     await is('the centre says what is measured, and how far the test is', `${shown('.now progress')} && /Measuring belt [AB]\\s*[12] of 2/.test(${text('.now')}) && /left/.test(${text('.now')}) && ${shown('[data-do="stop"]')}`);
-    await is('the moves of the test stay drawn under it', `shaketunePage.figures().some((one) => one.plate === 'moves')`);
+    await becomes('the curve of the first belt stays while the second one is measured', `shaketunePage.figures().some((one) => one.plate === 'live') && !!${STATE}.printer.run?.live?.before`);
+    await step('live');
     await becomes('the result is there', `!${STATE}.printer.run && !!${STATE}.printer.results.belts`);
     await step('measured');
     await is('the verdict follows', `${VERDICT} === 'Nothing to look at' && /^Measure Belts again/.test(${text('[data-do="start"]')}) && /Belts score 9\\d%/.test(${text('.goal[data-open]')})`);
@@ -169,7 +170,11 @@ export const JOURNEYS = {
 
   /** A real printer: a test from its start to its result, with the events of a real test */
   async printer_test({ browser, printer, open, step, is, becomes }) {
-    prepareRun(printer, 'run_input_shaper_y', 'y', { pauseAfter: 6 });
+    const list = prepareRun(printer, 'run_input_shaper_y', 'y', { pauseAfter: 8 });
+    // The spectrum so far, as the program sends it about three times per second
+    const psd = JSON.parse(demo('y')).data.psd_sum;
+    const frame = (seconds) => ({ event: 'frame', frame: { measurement: 'axis_Y', subject: { type: 'axis', value: 'y' }, seconds, freqs: { start: 0, step: 1.6, len: psd.length }, psd: psd.map((value) => value * seconds), peak_freq: 35 } });
+    list.splice(6, 0, frame(10), frame(20));
     await open('#stop=y');
     await step('open');
     await is('the printer has its name and the emergency stop', `${text('.who')} === 'testprinter' && ${shown('[data-do="emergency-stop"]')} && !${shown('.demo')}`);
@@ -178,12 +183,13 @@ export const JOURNEYS = {
     await step('measuring');
     await is('the stop of the test is beside the emergency stop', `(() => { const [stop, emergency] = ['stop', 'emergency-stop'].map((name) => document.querySelector('[data-do="' + name + '"]').getBoundingClientRect()); return Math.abs(stop.top - emergency.top) < 2 && emergency.left - stop.right < 20; })()`);
     await is('the time left comes from the program', `/0:1\\d left/.test(${text('.now')}) && /Measuring along Y/.test(${text('.now')})`);
+    await becomes('the curve is drawn as it is measured, with the frequency of the moment', `shaketunePage.figures().some((one) => one.plate === 'live') && ${STATE}.printer.run.live?.now.seconds === 20`);
     await is('no other test can start', `!${shown('[data-do="start"]')}`);
+    if (!printer.calls.includes('server.shaketune.watch')) throw new Error('the page did not ask for the frames of the test that it shows');
     printer.resume();
     await becomes('the result is read from the printer', `!${STATE}.printer.run && ${STATE}.printer.results.y?.result.data.subject.value === 'y'`);
     await step('result');
     await is('no message for a test that went well', `!${shown('#banner')}`);
-    if (printer.calls.includes('server.shaketune.watch')) throw new Error('the page asked for frames that it does not show');
   },
 
   /** A held frequency starts at the second peak that was found, on its axis, and the user can change both */

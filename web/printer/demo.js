@@ -28,6 +28,8 @@ const BEFORE = /** @type {const} */ ([
   [0.15, { event: 'status', step: 'measuring' }],
 ]);
 const MEASURING = [0.15, 0.85];
+// Spectra that a played test shows for each of its curves
+const FRAMES = 10;
 const AFTER = /** @type {const} */ ([
   [0.85, { event: 'status', step: 'restoring' }],
   [0.9, { event: 'status', step: 'restored' }],
@@ -93,7 +95,33 @@ export function createDemo(demoCase, fetchJson) {
 
   /** @param {readonly (readonly [number, ProgramEvent])[]} events with their place in the test, from 0 to 1 */
   function schedule(events) {
-    timers = events.map(([place, event]) => setTimeout(() => play(event), place * PLAYED_SECONDS * 1000));
+    timers.push(...events.map(([place, event]) => setTimeout(() => play(event), place * PLAYED_SECONDS * 1000)));
+  }
+
+  /**
+   * The spectra of a test as they would come during it: each curve of its result, known up to the frequency that
+   * the test reached
+   * @param {Slot} slot
+   * @param {number} from place of the first frame in the played test, from 0 to 1
+   * @param {number} to
+   */
+  async function playFrames(slot, from, to) {
+    const { data } = /** @type {any} */ ((await readResult(slot)).result);
+    /** @type {[string, {type: string, value: string}, number[]][]} */
+    const curves = data.kind === 'belts' ? data.belts.map((/** @type {any} */ belt) => [`belt_${belt.belt}`, { type: 'belt', value: belt.belt }, belt.psd]) : data.kind === 'input_shaper' ? [[`axis_${data.subject.value}`, data.subject, data.psd_sum]] : [];
+    if (closed || !holder.state().run) return;
+    const sweep = holder.state().proposals[slot]?.test;
+    const frames = curves.flatMap(([measurement, subject, psd], index) =>
+      Array.from({ length: FRAMES }, (_, step) => {
+        const reached = ((step + 1) / FRAMES) * psd.length * 0.7;
+        // The time that a real sweep needs to reach this frequency, from its first one and its pace
+        const seconds = Math.max(0, (reached * data.freqs.step - Number(sweep?.min_freq ?? 0)) / Number(sweep?.hz_per_sec ?? 1));
+        const frame = { measurement, subject, seconds, freqs: data.freqs, psd: psd.map((/** @type {number} */ value, /** @type {number} */ at) => (at <= reached ? value : value * 0.02)) };
+        const place = from + ((to - from) * (index * FRAMES + step + 1)) / (curves.length * FRAMES + 1);
+        return /** @type {[number, ProgramEvent]} */ ([place, { event: 'frame', frame }]);
+      }),
+    );
+    schedule(frames);
   }
 
   function cancel() {
@@ -115,6 +143,7 @@ export function createDemo(demoCase, fetchJson) {
       });
       holder.set({ run: startRun(slot, 'demo'), lastEnd: null });
       schedule([...BEFORE, ...measurements, ...AFTER]);
+      playFrames(slot, from, to);
     },
     stop() {
       const run = holder.state().run;
@@ -130,6 +159,7 @@ export function createDemo(demoCase, fetchJson) {
     },
     restore() {},
     emergencyStop() {},
+    watch() {},
     close() {
       closed = true;
       cancel();

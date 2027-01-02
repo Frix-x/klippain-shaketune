@@ -65,6 +65,10 @@ st-figure.moves {
   background: none;
   cursor: default;
 }
+st-figure.live {
+  flex: 1 1 0;
+  cursor: default;
+}
 
 /* The choices of the graph, all visible */
 .controls {
@@ -251,6 +255,7 @@ st-figure canvas {
   /* Nothing shares a fixed height here: each part has its own */
   #stage > *,
   .panel,
+  st-figure.live,
   st-figure.moves {
     flex: none;
   }
@@ -263,6 +268,7 @@ st-figure canvas {
   }
   st-figure.main,
   st-figure.moves,
+  st-figure.live,
   .table {
     height: max(250px, 42dvh);
   }

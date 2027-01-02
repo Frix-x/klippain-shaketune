@@ -92,6 +92,7 @@ export function createFileSource(file, core) {
     stop() {},
     restore() {},
     emergencyStop() {},
+    watch() {},
     close() {},
   };
 }

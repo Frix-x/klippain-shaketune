@@ -58,6 +58,7 @@ export async function startPrinter({ proposals, version = '8.0.0' }) {
   const sockets = new Set();
   let timer = null;
   let runs = 0;
+  let watchedUntil = 0;
   const printer = {
     version,
     /** The version in the manifest of the files of the page */
@@ -104,7 +105,7 @@ export async function startPrinter({ proposals, version = '8.0.0' }) {
         // A program that is killed says nothing: the component tells its end, and a journal is left
         const event = isDead ? { event: 'error', code: 'program_ended', values: { exit_code: -9 } } : events[state.sent++];
         if (['hello', 'status', 'measurement', 'result', 'error'].includes(event.event)) state[event.event] = event;
-        printer.notify('notify_shaketune', { run: state.run, event });
+        if (event.event !== 'frame' || Date.now() < watchedUntil) printer.notify('notify_shaketune', { run: state.run, event });
         if (!isDead && state.sent < events.length) return void (timer = setTimeout(relay, EVENT_MS));
         if (isDead) printer.needsRestore = true;
         if (state.command === 'restore' && !state.error) printer.needsRestore = false;
@@ -138,6 +139,11 @@ export async function startPrinter({ proposals, version = '8.0.0' }) {
     'printer.info': () => ({ hostname: 'testprinter', state: printer.klippy }),
     'printer.objects.subscribe': () => ({ status: { toolhead: { homed_axes: printer.homed }, print_stats: { state: printer.print }, webhooks: { state: printer.klippy } } }),
     'printer.emergency_stop': () => 'ok',
+    // Frames are relayed for 30 s after a page asked for them
+    'server.shaketune.watch': () => {
+      watchedUntil = Date.now() + 30000;
+      return { seconds: 30 };
+    },
     'server.files.list': () => [...printer.files.keys()].map((name) => ({ path: `ShakeTune_results/${name}` })),
     'server.shaketune.propose': () => ({
       version: printer.version,

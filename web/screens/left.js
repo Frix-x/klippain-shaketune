@@ -218,7 +218,7 @@ function goals(state, actions) {
         </button>
         ${isOpen
           ? html`<div class="inside">
-              ${refusal && slots.length ? html`<p class="refusal" data-refusal><b>${refusal.what}</b> ${refusal.todo}</p>` : nothing}
+              ${refusal && slots.length && !slots.some((slot) => slot === printer.run?.slot) ? html`<p class="refusal" data-refusal><b>${refusal.what}</b> ${refusal.todo}</p>` : nothing}
               ${slots.length ? slots.map((slot) => measurement(state, actions, slot)) : html`<p class="advice">${t('goal.unicorns.needs')}</p>`}
               ${slots.length && !refusal ? html`<p class="soft">${t('measure.warning')}</p>` : nothing}
             </div>`

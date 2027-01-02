@@ -54,3 +54,14 @@ test('unknown events and fields are ignored', () => {
   const { run, end } = play([{ event: 'from_the_future', step: 'done' }, { event: 'frame', frame: {} }]);
   assert.deepEqual([run.step, end], ['starting', null]);
 });
+
+test('the spectrum of a test is kept as it comes: the first belt stays, and the scale only grows', () => {
+  const frame = (measurement, value, psd) => ({ event: 'frame', frame: { measurement, subject: { type: 'belt', value }, seconds: 1, freqs: { start: 0, step: 1, len: 3 }, psd } });
+  const { run } = play([frame('belt_A', 'a', [1, 5, 2]), frame('belt_A', 'a', [1, 4, 2]), frame('belt_B', 'b', [1, 2, 1])], 'belts');
+  assert.deepEqual([run.live.now.measurement, run.live.before.measurement, run.live.highest], ['belt_B', 'belt_A', 5]);
+  // Another kind of measurement starts a new graph, with its own scale
+  const speed = { event: 'frame', frame: { measurement: 'vib_2', subject: { type: 'speed' }, seconds: 1, freqs: { start: 0, step: 1, len: 2 }, psd: [1, 2] } };
+  const motors = play([{ event: 'frame', frame: { ...speed.frame, measurement: 'vib_1', psd: [9, 9] } }, speed], 'motors').run;
+  assert.deepEqual([motors.live.before, motors.live.highest], [null, 2]);
+  assert.equal(play([{ event: 'frame' }]).run.live, null);
+});

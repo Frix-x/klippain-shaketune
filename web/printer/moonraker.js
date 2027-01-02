@@ -59,6 +59,8 @@ const MANIFEST = 'manifest.json';
 
 const RETRY_MS = 2000;
 const ANSWER_MS = 20000;
+// The component sends frames for 30 s after they were asked for: they are asked again before that
+const WATCH_MS = 10000;
 const PRINTING_STATES = ['printing', 'paused'];
 // The refusals of the component: the message of an error of Moonraker with the status 409
 const REFUSALS = ['busy', 'not_built', 'no_program', 'program_changed'];
@@ -119,6 +121,8 @@ export function createMoonraker(network) {
   // The runs whose end this page told already
   /** @type {Set<string>} */
   const ended = new Set();
+  /** @type {ReturnType<typeof setInterval> | null} */
+  let watching = null;
   /** @type {Promise<void> | null} */
   let refreshing = null;
   let mustRefreshAgain = false;
@@ -392,8 +396,16 @@ export function createMoonraker(network) {
     emergencyStop() {
       call('printer.emergency_stop').catch(() => {});
     },
+    watch(wanted) {
+      if (wanted === (watching !== null)) return;
+      if (watching) clearInterval(watching);
+      const ask = () => call('server.shaketune.watch').catch(() => {});
+      watching = wanted ? setInterval(ask, WATCH_MS) : null;
+      if (wanted) ask();
+    },
     close() {
       closed = true;
+      if (watching) clearInterval(watching);
       if (retry) clearTimeout(retry);
       socket?.close();
     },
