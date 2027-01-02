@@ -27,11 +27,12 @@ export const JOURNEYS = {
     await open('#demo=empty');
     await step('open');
     await is('nothing measured', `${VERDICT} === 'Nothing measured yet' && Object.keys(${STATE}.printer.results).length === 0`);
+    await is('the page opens on the simulated part, which says what it waits for', `${text('#stage h1')} === 'Simulated part' && document.querySelector('#rail [data-stop="part"]').getAttribute('aria-current') === 'true' && document.querySelectorAll('[data-part-needs]').length === 3 && shaketunePage.figures().some((one) => one.plate === 'example_part')`);
     await is('every goal is there from the first second, with its state', `document.querySelectorAll('[data-goal]').length === 5 && ${text('[data-goal="ringing"]')}.includes('Remove ringing') && /Not measured/.test(${text('[data-goal="lines"]')})`);
     await browser.press('[data-goal="ringing"]');
     await is('a goal opens in place, with the test that it needs first and a button for each of its tests', `${STATE}.view.stop === 'x' && document.querySelectorAll('.goal[data-open] [data-do="start"]').length === 2 && /Measure Y axis, 2 min/.test(${text('.goal[data-open]')})`);
     await browser.press('[data-goal="sensor"]');
-    await is('six stops, one in the centre', `document.querySelectorAll('#rail [data-stop]').length === 6 && document.querySelectorAll('#rail [aria-current=true]').length === 1`);
+    await is('six stops, one in the centre', `document.querySelectorAll('#rail [data-stop]').length === 7 && document.querySelectorAll('#rail [aria-current=true]').length === 1`);
     await is('the demonstration says that it is one', `${shown('.demo select')} && !${shown('[data-do="emergency-stop"]')}`);
     await browser.press('[data-stop="belts"]');
     await step('belts');
@@ -50,7 +51,9 @@ export const JOURNEYS = {
     await step('measured');
     await is('the verdict follows', `${VERDICT} === 'Nothing to look at' && /^Measure Belts again/.test(${text('[data-do="start"]')}) && /Belts score 9\\d%/.test(${text('.goal[data-open]')})`);
     await browser.back();
-    await becomes('back goes to the stop before', `${STATE}.view.stop === 'sensor'`);
+    await becomes('back goes to the stop before', `${STATE}.view.stop === 'sensor' && !${STATE}.view.part`);
+    await browser.press('#rail [data-stop="part"]');
+    await is('the part stays one press away', `${STATE}.view.part && ${text('#stage h1')} === 'Simulated part'`);
     await browser.press('[data-stop="y"]');
     await browser.reload();
     await becomes('a reload shows the same page', `globalThis.shaketunePage?.state().view.stop === 'y' && ${text('#stage h1')} === 'Y axis'`);

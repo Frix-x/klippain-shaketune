@@ -11,7 +11,8 @@ export const SCALES = /** @type {const} */ (['root', 'linear', 'db']);
 
 /**
  * @typedef {object} View
- * @property {Slot} stop the measurement in the centre
+ * @property {boolean} part the simulated part is in the centre: what the page opens on
+ * @property {Slot} stop the measurement in the centre when the part is not, and the last one that was
  * @property {string | null} goal the goal that is open at the left. An address that names none opens the one of its stop
  * @property {boolean} drawer the drawer under the graph is open
  * @property {string | null} doc the page of the documentation beside the graph: a test or a finding
@@ -24,8 +25,9 @@ export const SCALES = /** @type {const} */ (['root', 'linear', 'db']);
 
 /** @type {View} */
 export const DEFAULT_VIEW = {
+  part: true,
   stop: SLOTS[0],
-  goal: goalOf(SLOTS[0]),
+  goal: null,
   drawer: false,
   doc: null,
   table: false,
@@ -57,9 +59,12 @@ export function parseView(hash) {
   const asked = new URLSearchParams(hash.replace(/^#/, ''));
   const stop = oneOf(SLOTS, asked.get('stop'), DEFAULT_VIEW.stop);
   const goal = asked.get('goal');
+  // An address that names no stop shows the part, with no goal open
+  const part = !asked.has('stop');
   return {
+    part,
     stop,
-    goal: goal === null ? goalOf(stop) : isGoal(goal) ? goal : null,
+    goal: goal === null ? (part ? null : goalOf(stop)) : isGoal(goal) ? goal : null,
     drawer: asked.has('drawer'),
     doc: asked.get('doc'),
     table: asked.has('table'),
@@ -78,8 +83,8 @@ export function formatView(view) {
   /** @type {[string, string][]} */
   const parts = [];
   if (view.demo) parts.push(['demo', view.demo]);
-  if (view.stop !== DEFAULT_VIEW.stop) parts.push(['stop', view.stop]);
-  if (view.goal !== goalOf(view.stop)) parts.push(['goal', view.goal ?? 'none']);
+  if (!view.part) parts.push(['stop', view.stop]);
+  if (view.goal !== (view.part ? null : goalOf(view.stop))) parts.push(['goal', view.goal ?? 'none']);
   if (view.variant) parts.push(['variant', view.variant]);
   if (view.scale !== DEFAULT_VIEW.scale) parts.push(['scale', view.scale]);
   if (view.zoom) parts.push(['zoom', view.zoom.map((value) => +value.toFixed(2)).join('-')]);

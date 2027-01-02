@@ -10,6 +10,7 @@ import { itemsOf } from '../review/signs.js';
 import { dateTime, hasText, t } from '../text.js';
 import './figure.js';
 import { itemTitle } from './left.js';
+import { part } from './part.js';
 import { runStrip } from './running.js';
 import { signIcon } from './signs.js';
 
@@ -189,6 +190,7 @@ export function stage(state, actions) {
   const measurement = MEASUREMENTS[view.stop];
   // The test of the centre that runs is shown above what was measured before, which stays to compare
   const run = printer.run?.slot === view.stop ? printer.run : null;
+  if (view.part) return html`<main id="stage" data-stop="part">${part(state, actions)}</main>`;
   return html`
     <main id="stage" data-stop=${view.stop} @st-cursor=${shareCursor} @st-keep=${keep} @st-zoom=${(/** @type {CustomEvent} */ event) => actions.setZoom(event.detail)}>
       ${header(state, actions)}

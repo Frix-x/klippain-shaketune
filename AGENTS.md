@@ -42,11 +42,12 @@ web/                      the page: plain JavaScript modules, served as they are
   compute/                the core in a worker (client.js, worker.js), and result.d.ts, written by tools/result_types.py
   printer/                source.js (what a printer is for the page) and its three forms: moonraker.js (the only file
                           that knows Moonraker and the component), file.js, demo.js; run.js follows the events of a test
-  review/                 from levels and identifiers to signs and to what to look at. Compares no number
+  review/                 from levels and identifiers to signs, to what to look at, and to the state of each goal. Compares no number
   app/                    store.js (the state), view.js (the state in the address), actions.js (what a press does)
   graphs/                 drawing.js (every drawing limit), plot.js, and plates/: a plate is {id, draw(context, box, result, options)}
   measurements/           for each test: its plates, the values beside them, the table behind them
-  screens/                templates only: page, top, banner, left, stage, rail, doc; figure.js is the graph element
+  screens/                templates only: page, top, banner, left (the goals), stage, running, rail, doc; part.js is the
+                          seam of the simulated part; figure.js is the graph element
   style/                  tokens.css (every colour and size), then one file per region
   tests/                  checks without a browser (node --test), and journeys/ in a real browser
 install.py                the installer: detect() reads, plan() gives the steps as data, apply() runs them with a journal

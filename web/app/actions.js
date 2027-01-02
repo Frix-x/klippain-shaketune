@@ -39,7 +39,7 @@ export function createActions({ store, core, createSource, readText, history }) 
       store.set({ printer });
       // A file has one result: the page goes to it
       const [only] = /** @type {Slot[]} */ (Object.keys(printer.results));
-      if (printer.source === 'file' && only && only !== store.get().view.stop) show({ stop: only }, 'replaceState');
+      if (printer.source === 'file' && only && (store.get().view.part || only !== store.get().view.stop)) show({ part: false, stop: only, goal: goalOf(only) }, 'replaceState');
       readDocs();
     });
     store.set({ printer: next.state(), closedEnd: null });
@@ -68,7 +68,7 @@ export function createActions({ store, core, createSource, readText, history }) 
     const before = store.get();
     const view = { ...before.view, ...changes };
     history[how](null, '', formatView(view));
-    store.set({ view, kept: view.stop !== before.view.stop ? null : before.kept });
+    store.set({ view, kept: view.part || view.stop !== before.view.stop ? null : before.kept });
     readDocs();
   }
 
@@ -81,8 +81,10 @@ export function createActions({ store, core, createSource, readText, history }) 
       if (!source || view.demo !== previous.demo) useSource(createSource(view.demo));
       readDocs();
     },
+    /** The simulated part, in the centre */
+    openPart: () => show({ part: true, doc: null, table: false, zoom: null }, 'pushState'),
     /** @param {Slot} stop */
-    open: (stop) => show({ stop, goal: goalOf(stop) ?? store.get().view.goal, doc: null, table: false, variant: null, zoom: null }, 'pushState'),
+    open: (stop) => show({ part: false, stop, goal: goalOf(stop) ?? store.get().view.goal, doc: null, table: false, variant: null, zoom: null }, 'pushState'),
     /**
      * Open a goal in place, with the measurement that it needs first in the centre. The open one is closed
      * @param {string} goal
@@ -90,16 +92,17 @@ export function createActions({ store, core, createSource, readText, history }) 
     openGoal(goal) {
       const { view, printer } = store.get();
       if (view.goal === goal || !isGoal(goal)) return show({ goal: null }, 'pushState');
-      // The centre stays when it already shows a measurement of this goal
-      const stop = goalOf(view.stop) === goal ? view.stop : stopOf(goal, printer.results);
-      show({ goal, stop, ...(stop === view.stop ? {} : { doc: null, table: false, variant: null, zoom: null }) }, 'pushState');
+      // The last goal plays on the part. The other ones show their measurement, and the centre stays when it has one
+      if (goal === 'unicorns') return show({ goal, part: true, doc: null, table: false, zoom: null }, 'pushState');
+      const stop = !view.part && goalOf(view.stop) === goal ? view.stop : stopOf(goal, printer.results);
+      show({ goal, part: false, stop, ...(stop === view.stop ? {} : { doc: null, table: false, variant: null, zoom: null }) }, 'pushState');
     },
     /**
      * A finding, on its graph and with its page
      * @param {Slot} stop
      * @param {string} doc
      */
-    openFinding: (stop, doc) => show({ stop, goal: goalOf(stop) ?? store.get().view.goal, doc, table: false, variant: null, zoom: null }, 'pushState'),
+    openFinding: (stop, doc) => show({ part: false, stop, goal: goalOf(stop) ?? store.get().view.goal, doc, table: false, variant: null, zoom: null }, 'pushState'),
     toggleDrawer: () => show({ drawer: !store.get().view.drawer }, 'pushState'),
     /** @param {string | null} doc */
     openDoc: (doc) => show({ doc }, 'pushState'),

@@ -55,9 +55,9 @@ async function start() {
     const before = drawn;
     drawn = store.get();
     render(page(drawn, actions), root);
-    frame.place(before.view.stop !== drawn.view.stop);
+    frame.place(before.view.stop !== drawn.view.stop || before.view.part !== drawn.view.part);
     const { run } = drawn.printer;
-    actions.watch(run !== null && run.slot === drawn.view.stop && document.visibilityState === 'visible');
+    actions.watch(run !== null && !drawn.view.part && run.slot === drawn.view.stop && document.visibilityState === 'visible');
     moveFocus(before.view.doc, drawn.view.doc);
   }
 

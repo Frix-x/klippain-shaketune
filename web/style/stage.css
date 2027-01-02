@@ -40,6 +40,23 @@
 .date {
   white-space: nowrap;
 }
+/* What the simulated part will show, and what it waits for */
+.announce {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 640px;
+  color: var(--muted);
+}
+.announce b {
+  color: var(--cream);
+}
+.announce .needs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 /* The test that runs: what is measured now, and how far it is */
 .now {
   padding: 10px 14px 12px;

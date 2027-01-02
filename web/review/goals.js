@@ -32,11 +32,10 @@ export const isGoal = (name) => name !== null && name in GOALS;
 
 /**
  * The goal that a stop of the page serves. A tool, as the held frequency, serves none
- * @param {string} stop
+ * @param {Slot} stop
  * @returns {Goal | null}
  */
 export function goalOf(stop) {
-  if (stop === 'part') return 'unicorns';
   return GOAL_ORDER.find((goal) => goal !== 'unicorns' && GOALS[goal].some((slot) => slot === stop)) ?? null;
 }
 

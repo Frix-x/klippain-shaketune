@@ -36,6 +36,9 @@ export const STRIP = { part: 0.3, least: 260 };
 /** The drawing of the moves of a test: part of the room that the bed takes, its cells, and its arrows */
 export const MOVES = { part: 0.72, cells: 6, reach: 0.36, head: 9, dot: 6, caption: 30 };
 
+/** The example of a simulated part: part of the room that the cube takes, its ripples, and the room of its caption */
+export const EXAMPLE = { part: 0.7, waves: 6, caption: 34 };
+
 /** Opacity of the light under a curve, at its top: it fades to nothing at the axis */
 export const AREA_ALPHA = 0.55;
 /** Opacity of a curve that is there for comparison */

@@ -305,6 +305,6 @@ function tool(state, actions) {
  */
 export function left(state, actions) {
   return html`<aside id="left" aria-label=${t('left.label')}>
-    ${verdict(state, actions)}${goals(state, actions)}${goalOf(state.view.stop) ? nothing : tool(state, actions)}
+    ${verdict(state, actions)}${goals(state, actions)}${state.view.part || goalOf(state.view.stop) ? nothing : tool(state, actions)}
   </aside>`;
 }

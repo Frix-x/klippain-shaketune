@@ -59,7 +59,7 @@ test('a goal never has a better sign than one of its measurements, and opens on 
   const signs = Object.fromEntries(GOAL_ORDER.map((goal) => [goal, goalSign(goal, results)]));
   assert.deepEqual(signs, { sensor: 'look', belts: 'good', ringing: 'look', lines: 'good', unicorns: 'look' });
   assert.equal(goalSign('ringing', { x: results.belts }), 'none', 'a measurement that is missing is said');
-  assert.deepEqual([goalOf('x'), goalOf('y'), goalOf('motors'), goalOf('hold'), goalOf('part')], ['ringing', 'ringing', 'lines', null, 'unicorns']);
+  assert.deepEqual([goalOf('x'), goalOf('y'), goalOf('motors'), goalOf('hold')], ['ringing', 'ringing', 'lines', null]);
   // The first measurement that is missing, else the first that asks to be looked at
   assert.deepEqual([stopOf('ringing', {}), stopOf('ringing', { x: results.x }), stopOf('ringing', results)], ['x', 'y', 'y']);
 });
