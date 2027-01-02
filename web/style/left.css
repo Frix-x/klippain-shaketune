@@ -31,6 +31,85 @@
 .verdict li small {
   grid-column: 2;
 }
+/* The goals, in the order of the work. One is open at a time, in its place */
+.goals {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.goal {
+  border: 1px solid transparent;
+  border-radius: 12px;
+}
+.goal[data-open] {
+  border-color: var(--line);
+  background: var(--sheet);
+}
+.goal > button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  text-align: left;
+}
+.goal > button:hover {
+  background: var(--raised);
+}
+.goal > button span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.goal .inside {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 12px 12px;
+  animation: unfold var(--slide) var(--ease);
+}
+.measurement {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.measurement + .measurement {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.found {
+  display: flex;
+  gap: 8px;
+  font-size: var(--text-note);
+}
+.found .sign {
+  margin-top: 2px;
+}
+.advice {
+  font-size: var(--text-note);
+  color: var(--muted);
+}
+.line {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.line pre {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: var(--radius);
+  background: var(--well);
+  font:
+    13px/1.5 ui-monospace,
+    monospace;
+  overflow-x: auto;
+  user-select: all;
+}
 .card {
   display: flex;
   flex-direction: column;
@@ -82,6 +161,7 @@
   border: 0;
 }
 .choices .seg label {
+  position: relative;
   flex: 1;
   cursor: pointer;
 }

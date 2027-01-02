@@ -39,23 +39,6 @@
   background: var(--well);
   font-weight: 520;
 }
-#doc .line {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-#doc .line pre {
-  flex: 1;
-  margin: 0;
-  padding: 9px 12px;
-  border-radius: var(--radius);
-  background: var(--well);
-  font:
-    13.5px ui-monospace,
-    monospace;
-  overflow-x: auto;
-  user-select: all;
-}
 #doc .text {
   display: flex;
   flex-direction: column;

@@ -12,6 +12,8 @@
  * @typedef {object} Core
  * @property {(recording: Uint8Array, parameters: {kind: string}) => Promise<Result>} analyze
  * @property {(motorEnergies: unknown, speeds: Grid, angles: Grid) => Promise<Float32Array>} energiesMap
+ * @property {(result: object, current: {shaper: string, freq: number}) => Promise<{filter: {shaper: string, freq: number, damping_ratio: number | null}}>} advisedFilter
+ *   the input shaper to use on an axis, from the parts of its result that `AxisResult` of the core names
  */
 
 /** An error of the core, with its code and the values of its sentence */
@@ -72,6 +74,7 @@ export function createCore(createWorker) {
   return {
     analyze: (recording, parameters) => call('analyze', [recording, parameters]),
     energiesMap: (motorEnergies, speeds, angles) => call('energiesMap', [motorEnergies, speeds, angles]),
+    advisedFilter: (result, current) => call('advisedFilter', [result, current]),
   };
 }
 

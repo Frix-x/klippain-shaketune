@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { SLOTS } from '../printer/source.js';
+import { GOAL_ORDER, goalOf, goalSign, stopOf } from '../review/goals.js';
 import { itemsOf, review, signOf } from '../review/signs.js';
 import { demoResult } from './helpers.mjs';
 
@@ -51,4 +52,14 @@ test('axes that are mixed up are one cause, told once by the Sensor test when it
   assert.deepEqual(lookOf({ x: dated(results.x.result, '20270101_100000'), sensor: dated(clear, '20270101_110000') }), []);
   // The other way round, the sensor may have been moved since: the axis still says it
   assert.deepEqual(lookOf({ x: dated(results.x.result, '20270101_120000'), sensor: dated(clear, '20270101_110000') }), ['x wrong_axes_map']);
+});
+
+test('a goal never has a better sign than one of its measurements, and opens on what it needs first', () => {
+  assert.deepEqual(GOAL_ORDER, ['sensor', 'belts', 'ringing', 'lines', 'unicorns']);
+  const signs = Object.fromEntries(GOAL_ORDER.map((goal) => [goal, goalSign(goal, results)]));
+  assert.deepEqual(signs, { sensor: 'look', belts: 'good', ringing: 'look', lines: 'good', unicorns: 'look' });
+  assert.equal(goalSign('ringing', { x: results.belts }), 'none', 'a measurement that is missing is said');
+  assert.deepEqual([goalOf('x'), goalOf('y'), goalOf('motors'), goalOf('hold'), goalOf('part')], ['ringing', 'ringing', 'lines', null, 'unicorns']);
+  // The first measurement that is missing, else the first that asks to be looked at
+  assert.deepEqual([stopOf('ringing', {}), stopOf('ringing', { x: results.x }), stopOf('ringing', results)], ['x', 'y', 'y']);
 });

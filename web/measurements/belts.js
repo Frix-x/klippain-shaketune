@@ -26,6 +26,7 @@ export const belts = {
       { label: t('fact.stronger_belt'), value: comparison.stronger_belt ? comparison.stronger_belt.toUpperCase() : t('fact.none') },
     ];
   },
+  advice: (result) => ({ words: t('advice.belts', { score: number(result.data.comparison.score, 0), level: t(`belts_level.${result.data.comparison.score_level}`) }), lines: null }),
   tables(result) {
     const { data } = result;
     return [

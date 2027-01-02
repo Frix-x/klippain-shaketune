@@ -27,12 +27,16 @@ export const JOURNEYS = {
     await open('#demo=empty');
     await step('open');
     await is('nothing measured', `${VERDICT} === 'Nothing measured yet' && Object.keys(${STATE}.printer.results).length === 0`);
+    await is('every goal is there from the first second, with its state', `document.querySelectorAll('[data-goal]').length === 5 && ${text('[data-goal="ringing"]')}.includes('Remove ringing') && /Not measured/.test(${text('[data-goal="lines"]')})`);
+    await browser.press('[data-goal="ringing"]');
+    await is('a goal opens in place, with the test that it needs first and a button for each of its tests', `${STATE}.view.stop === 'x' && document.querySelectorAll('.goal[data-open] [data-do="start"]').length === 2 && /Measure Y axis, 2 min/.test(${text('.goal[data-open]')})`);
+    await browser.press('[data-goal="sensor"]');
     await is('six stops, one in the centre', `document.querySelectorAll('#rail [data-stop]').length === 6 && document.querySelectorAll('#rail [aria-current=true]').length === 1`);
     await is('the demonstration says that it is one', `${shown('.demo select')} && !${shown('[data-do="emergency-stop"]')}`);
     await browser.press('[data-stop="belts"]');
     await step('belts');
-    await is('the stop is in the address', `location.hash === '#demo=empty&stop=belts' && ${text('#stage h1')} === 'Belts'`);
-    await is('one button, with its time', `${text('[data-do="start"]')} === 'Start, 4 min' && document.querySelectorAll('.go').length === 1`);
+    await is('the stop is in the address', `location.hash === '#demo=empty&stop=belts' && ${text('#stage h1')} === 'Belts' && document.querySelector('[data-goal="belts"]').getAttribute('aria-expanded') === 'true'`);
+    await is('one button, with its time', `${text('[data-do="start"]')} === 'Measure Belts, 4 min' && document.querySelectorAll('.go').length === 1`);
     await browser.press('.values summary');
     await step('values');
     await is('the values of the test are there for who wants them', `/Last frequency, Hz\\s*135/.test(${text('.values')}) && /from \\[resonance_tester\\]/.test(${text('.values')})`);
@@ -43,7 +47,7 @@ export const JOURNEYS = {
     await is('the moves of the test stay drawn under it', `shaketunePage.figures().some((one) => one.plate === 'moves')`);
     await becomes('the result is there', `!${STATE}.printer.run && !!${STATE}.printer.results.belts`);
     await step('measured');
-    await is('the verdict follows', `${VERDICT} === 'Nothing to look at' && /^Measure again/.test(${text('[data-do="start"]')})`);
+    await is('the verdict follows', `${VERDICT} === 'Nothing to look at' && /^Measure Belts again/.test(${text('[data-do="start"]')}) && /Belts score 9\\d%/.test(${text('.goal[data-open]')})`);
     await browser.back();
     await becomes('back goes to the stop before', `${STATE}.view.stop === 'sensor'`);
     await browser.press('[data-stop="y"]');
@@ -150,7 +154,7 @@ export const JOURNEYS = {
     await becomes('the recording is analyzed in the page', `${STATE}.printer.source === 'file' && !!${STATE}.printer.results.sensor`);
     await step('recording');
     await is('the page goes to its result', `${STATE}.view.stop === 'sensor' && ${STATE}.printer.results.sensor.result.data.axes_map === '-z, y, x'`);
-    await is('nothing can be started from a file', `!${shown('[data-do="start"]')} && /Read from a file/.test(${text('.measure')})`);
+    await is('nothing can be started from a file', `!${shown('[data-do="start"]')} && /Read from a file/.test(${text('.goal[data-open]')})`);
     await is('the name of the file is at the top', `/axes_map_20270101_211937/.test(${text('.who')})`);
     await browser.dropFile('y.json', Buffer.from(demo('y')));
     await becomes('a result is shown as it is', `${STATE}.view.stop === 'y' && ${STATE}.printer.results.y?.result.findings.length === 2`);
@@ -169,7 +173,7 @@ export const JOURNEYS = {
     await open('#stop=y');
     await step('open');
     await is('the printer has its name and the emergency stop', `${text('.who')} === 'testprinter' && ${shown('[data-do="emergency-stop"]')} && !${shown('.demo')}`);
-    await browser.press('[data-do="start"]');
+    await browser.press('[data-do="start"][data-slot="y"]');
     await becomes('the test measures', `${STATE}.printer.run?.step === 'measuring'`);
     await step('measuring');
     await is('the stop of the test is beside the emergency stop', `(() => { const [stop, emergency] = ['stop', 'emergency-stop'].map((name) => document.querySelector('[data-do="' + name + '"]').getBoundingClientRect()); return Math.abs(stop.top - emergency.top) < 2 && emergency.left - stop.right < 20; })()`);

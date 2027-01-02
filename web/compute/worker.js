@@ -7,6 +7,7 @@
  * @property {() => Promise<unknown>} default loads the WebAssembly file that is beside the module
  * @property {(recording: Uint8Array, parameters: string) => string} analyze
  * @property {(motorEnergies: unknown, speeds: unknown, angles: unknown) => Float32Array} energies_map
+ * @property {(result: unknown, current: unknown) => unknown} advised_filter
  */
 
 // The address is relative to this file: the built module is served beside the page, in core/
@@ -27,6 +28,7 @@ function load() {
 const CALLS = {
   analyze: (module, [recording, parameters]) => JSON.parse(module.analyze(recording, JSON.stringify(parameters))),
   energiesMap: (module, [motorEnergies, speeds, angles]) => module.energies_map(motorEnergies, speeds, angles),
+  advisedFilter: (module, [result, current]) => module.advised_filter(result, current),
 };
 
 /** An error of the core has the identifier of the error as its name, and its details in `values` */

@@ -4,10 +4,15 @@ import { DEFAULT_VIEW, formatView, parseView } from '../app/view.js';
 
 test('the address says everything that the page shows, and only what is not the default', () => {
   assert.equal(formatView(DEFAULT_VIEW), '#');
-  const view = { ...DEFAULT_VIEW, stop: 'y', drawer: true, doc: 'two_peaks', scale: 'db', zoom: [20, 80.5], demo: 'voron', variant: 'axes', table: true };
+  const view = { ...DEFAULT_VIEW, stop: 'y', goal: 'ringing', drawer: true, doc: 'two_peaks', scale: 'db', zoom: [20, 80.5], demo: 'voron', variant: 'axes', table: true };
   assert.equal(formatView(view), '#demo=voron&stop=y&variant=axes&scale=db&zoom=20-80.5&table&drawer&doc=two_peaks');
   assert.deepEqual(parseView(formatView(view)), view);
   assert.deepEqual(parseView(''), DEFAULT_VIEW);
+  // The goal of the stop is open when the address names none
+  assert.deepEqual([DEFAULT_VIEW.goal, parseView('#stop=motors').goal, parseView('#stop=hold').goal], ['sensor', 'lines', null]);
+  assert.equal(formatView({ ...DEFAULT_VIEW, goal: null }), '#goal=none');
+  assert.equal(parseView('#goal=none').goal, null);
+  assert.equal(formatView({ ...DEFAULT_VIEW, stop: 'x', goal: 'unicorns' }), '#stop=x&goal=unicorns');
 });
 
 test('an address that says something wrong gives the default for it', () => {

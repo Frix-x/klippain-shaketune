@@ -2,6 +2,7 @@
 
 import { createFileSource } from '../printer/file.js';
 import { docAddress, parseDoc } from './docs.js';
+import { goalOf, isGoal, stopOf } from '../review/goals.js';
 import { DEFAULT_VIEW, formatView, parseView } from './view.js';
 
 /** @typedef {import('./store.js').Store} Store */
@@ -80,13 +81,24 @@ export function createActions({ store, core, createSource, readText, history }) 
       readDocs();
     },
     /** @param {Slot} stop */
-    open: (stop) => show({ stop, doc: null, table: false, variant: null, zoom: null }, 'pushState'),
+    open: (stop) => show({ stop, goal: goalOf(stop) ?? store.get().view.goal, doc: null, table: false, variant: null, zoom: null }, 'pushState'),
+    /**
+     * Open a goal in place, with the measurement that it needs first in the centre. The open one is closed
+     * @param {string} goal
+     */
+    openGoal(goal) {
+      const { view, printer } = store.get();
+      if (view.goal === goal || !isGoal(goal)) return show({ goal: null }, 'pushState');
+      // The centre stays when it already shows a measurement of this goal
+      const stop = goalOf(view.stop) === goal ? view.stop : stopOf(goal, printer.results);
+      show({ goal, stop, ...(stop === view.stop ? {} : { doc: null, table: false, variant: null, zoom: null }) }, 'pushState');
+    },
     /**
      * A finding, on its graph and with its page
      * @param {Slot} stop
      * @param {string} doc
      */
-    openFinding: (stop, doc) => show({ stop, doc, table: false, variant: null, zoom: null }, 'pushState'),
+    openFinding: (stop, doc) => show({ stop, goal: goalOf(stop) ?? store.get().view.goal, doc, table: false, variant: null, zoom: null }, 'pushState'),
     toggleDrawer: () => show({ drawer: !store.get().view.drawer }, 'pushState'),
     /** @param {string | null} doc */
     openDoc: (doc) => show({ doc }, 'pushState'),
