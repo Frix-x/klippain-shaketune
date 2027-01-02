@@ -6,7 +6,7 @@ import { live } from '../graphs/plates/live.js';
 import { moves } from '../graphs/plates/moves.js';
 import { MEASUREMENTS } from '../measurements/index.js';
 import { itemsOf } from '../review/signs.js';
-import { dateTime, t } from '../text.js';
+import { dateTime, hasText, t } from '../text.js';
 import './figure.js';
 import { itemTitle } from './left.js';
 import { excitedNow, runStrip } from './running.js';
@@ -85,11 +85,22 @@ function shareCursor(/** @type {CustomEvent} */ event) {
 /**
  * @param {Measurement} measurement
  * @param {any} result
+ * @param {import('../printer/source.js').Test | undefined} proposed the test that the printer proposes today
  */
-function tables(measurement, result) {
+function tables(measurement, result, proposed) {
+  // The recording says the values of its test, and not which ones were proposed then: today's ones are beside them
+  const test = Object.entries(result.context?.test ?? {}).filter(([name]) => name !== 'kind');
+  const words = (/** @type {unknown} */ value) => (value === undefined ? '' : typeof value === 'object' ? JSON.stringify(value) : String(value));
+  const used = test.length
+    ? {
+        title: t('table.values_used'),
+        columns: [t('table.value'), t('table.used'), t('table.proposed_now')],
+        rows: test.map(([name, value]) => [hasText(`parameter.${name}`) ? t(`parameter.${name}`) : name, words(value), words(proposed?.[name])]),
+      }
+    : null;
   return html`
     <div class="table" tabindex="0">
-      ${measurement.tables(result).map(
+      ${[...measurement.tables(result), ...(used ? [used] : [])].map(
         (table) => html`
           <table>
             <caption>${table.title}</caption>
@@ -108,7 +119,7 @@ function tables(measurement, result) {
  * @param {Measurement} measurement
  * @param {any} result
  */
-function graphs({ view }, actions, measurement, result) {
+function graphs({ view, printer }, actions, measurement, result) {
   const variant = measurement.variants.find((id) => id === view.variant) ?? measurement.variants[0] ?? null;
   const zoomOf = (/** @type {import('../graphs/plate.js').Plate} */ plate) => (plate.axis === measurement.main.axis ? view.zoom : null);
   const { drawer } = measurement;
@@ -122,7 +133,7 @@ function graphs({ view }, actions, measurement, result) {
       : nothing}
     <div class="body">
       ${view.table
-        ? tables(measurement, result)
+        ? tables(measurement, result, printer.proposals[view.stop]?.test)
         : html`<st-figure
             class="main"
             tabindex="0"

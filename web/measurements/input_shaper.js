@@ -57,8 +57,8 @@ export const inputShaper = {
         rows: (data.shapers ?? []).map((/** @type {any} */ shaper) => [
           shaperName(shaper),
           `${number(shaper.vibrations * 100, 1)}%`,
-          number(shaper.smoothing, 3),
-          significant(shaper.max_accel, 2),
+          `${number(shaper.smoothing, 3)} mm`,
+          `${significant(shaper.max_accel, 2)} ${t('unit.accel')}`,
         ]),
       },
     ];

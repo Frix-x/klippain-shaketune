@@ -121,7 +121,19 @@ export function createActions({ store, core, createSource, readText, history }) 
      * @param {Slot} slot
      * @param {{[name: string]: unknown}} [changes] values of the test that the user chose
      */
-    start: (slot, changes) => source?.start(slot, changes),
+    start: (slot, changes) => source?.start(slot, { ...store.get().changes[slot], ...changes }),
+    /**
+     * Change a value of a test, or go back to the proposed one
+     * @param {Slot} slot
+     * @param {string} name
+     * @param {unknown} [value]
+     */
+    setValue(slot, name, value) {
+      const { [name]: _before, ...others } = store.get().changes[slot] ?? {};
+      store.set({ changes: { ...store.get().changes, [slot]: value === undefined ? others : { ...others, [name]: value } } });
+    },
+    /** @param {Slot} slot */
+    resetValues: (slot) => store.set({ changes: { ...store.get().changes, [slot]: {} } }),
     stop: () => source?.stop(),
     restore: () => source?.restore(),
     emergencyStop: () => source?.emergencyStop(),

@@ -71,21 +71,67 @@ function verdict({ printer, docs }, actions) {
  * @returns {string}
  */
 function formatValue(value) {
-  if (typeof value === 'number') return significant(value, 6);
+  // As it is typed: no separator of thousands
+  if (typeof value === 'number') return String(+value.toPrecision(6));
   if (Array.isArray(value)) return value.map((item) => formatValue(item?.angle ?? item)).join(', ');
   return String(value);
 }
 
-/** @param {Proposal} proposal */
-function testValues({ test = { kind: '' }, reasons = {} }) {
+/**
+ * The value that a field holds, or undefined when it is not one: a number, or the three numbers of a place
+ * @param {string} text
+ * @param {unknown} proposed
+ */
+function readValue(text, proposed) {
+  if (typeof proposed === 'string') return text.trim() || undefined;
+  const numbers = text.split(',').map((part) => Number(part.trim()));
+  if (text.trim() === '' || numbers.some((one) => !Number.isFinite(one))) return undefined;
+  return Array.isArray(proposed) ? (numbers.length === proposed.length ? numbers : undefined) : numbers.length === 1 ? numbers[0] : undefined;
+}
+
+/**
+ * The values of a test: each one can be changed, and the program is what accepts it or not
+ * @param {State} state
+ * @param {Actions} actions
+ * @param {Slot} slot
+ * @param {Proposal} proposal
+ */
+function testValues({ changes, printer }, actions, slot, { test = { kind: '' }, reasons = {} }) {
   const label = (/** @type {string} */ name) => (hasText(`parameter.${name}`) ? t(`parameter.${name}`) : name);
-  const values = Object.entries(test).filter(([name]) => name !== 'kind');
+  const changed = changes[slot] ?? {};
+  // What only the user says of a held frequency has its own fields above
+  const hidden = slot === 'hold' ? ['kind', 'axis', 'frequency'] : ['kind'];
+  const values = Object.entries(test).filter(([name]) => !hidden.includes(name));
+  const refused = printer.lastEnd?.slot === slot ? printer.lastEnd.failure : null;
+  const isEditable = (/** @type {unknown} */ value) => typeof value !== 'object' || (Array.isArray(value) && value.every((one) => typeof one === 'number'));
+  const row = (/** @type {[string, unknown]} */ [name, proposed]) => {
+    const isChanged = name in changed;
+    const change = (/** @type {Event} */ event) => {
+      const field = /** @type {HTMLInputElement} */ (event.target);
+      const value = readValue(field.value, proposed);
+      // What is not a value is not kept: the field shows again what the test will use
+      if (value === undefined) field.value = formatValue(isChanged ? changed[name] : proposed);
+      else actions.setValue(slot, name, formatValue(value) === formatValue(proposed) ? undefined : value);
+    };
+    return html`<div ?data-changed=${isChanged}>
+      <dt><label for=${`value-${slot}-${name}`}>${label(name)}</label></dt>
+      <dd>
+        ${isEditable(proposed)
+          ? html`<input id=${`value-${slot}-${name}`} name=${name} inputmode=${typeof proposed === 'string' ? 'text' : 'decimal'} .value=${formatValue(isChanged ? changed[name] : proposed)} @change=${change} />`
+          : formatValue(proposed)}
+        ${isChanged ? html`<small>${t('measure.proposed_value', { value: formatValue(proposed) })}</small>` : nothing}
+        ${refused?.values.name === name ? html`<small class="refused" role="alert">${failureText(refused).what}</small>` : nothing}
+      </dd>
+    </div>`;
+  };
+  const count = Object.keys(changed).length;
   return html`
-    <details class="values">
-      <summary>${t('measure.values')}</summary>
+    <details class="values" ?open=${count > 0 || undefined}>
+      <summary>${t('measure.values')}${count ? html`<mark>${t('measure.changed')}</mark>` : nothing}</summary>
       <dl>
-        ${values.map(([name, value]) => html`<div><dt>${label(name)}</dt><dd>${formatValue(value)}</dd></div>`)}
+        ${values.map(row)}
       </dl>
+      ${count ? html`<button type="button" class="btn quiet" data-do="proposed-values" @click=${() => actions.resetValues(slot)}>${t('measure.proposed')}</button>` : nothing}
       <p class="soft">
         ${Object.entries(reasons).map(([name, reason]) => html`${label(name)}: ${hasText(`reason.${reason}`) ? t(`reason.${reason}`) : reason}.<br />`)}
       </p>
@@ -125,7 +171,8 @@ function generalRefusal(printer) {
  * @param {Actions} actions
  * @param {Slot} slot
  */
-function startOf({ printer }, actions, slot) {
+function startOf(state, actions, slot) {
+  const { printer } = state;
   const proposal = printer.proposals[slot];
   const refusal = proposal?.unavailable
     ? failureText({ code: proposal.unavailable, values: proposal.values ?? {} })
@@ -145,7 +192,7 @@ function startOf({ printer }, actions, slot) {
       ${slot === 'hold' && proposal?.test ? heldChoices(proposal.test, printer.results) : nothing}
       <button class="go wide" data-do="start" data-slot=${slot}>${t(printer.results[slot] ? 'measure.again' : 'measure.start', values)}</button>
     </form>
-    ${proposal ? testValues(proposal) : nothing}
+    ${proposal ? testValues(state, actions, slot, proposal) : nothing}
   `;
 }
 

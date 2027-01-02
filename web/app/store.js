@@ -11,6 +11,8 @@
  * @property {PrinterState} printer what the printer is, as its source gives it
  * @property {{[id: string]: Doc | null}} docs the pages of the documentation that were read. Null: it cannot be read
  * @property {RunEnd | null} closedEnd the end of a test whose message the user closed
+ * @property {{[slot: string]: {[name: string]: unknown}}} changes the values of a test that the user changed. They
+ *   are gone when the page is loaded again: a value that was forgotten must not move a printer weeks later
  */
 
 /**

@@ -37,7 +37,7 @@ function createSource(demo) {
 
 async function start() {
   setSentences(await (await read(SENTENCES_FILE)).json());
-  const store = createStore({ view: parseView(location.hash), printer: emptyState(), docs: {}, closedEnd: null });
+  const store = createStore({ view: parseView(location.hash), printer: emptyState(), docs: {}, closedEnd: null, changes: {} });
   const actions = createActions({
     store,
     core: createPageCore(),

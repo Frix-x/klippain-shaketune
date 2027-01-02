@@ -39,7 +39,7 @@ export const JOURNEYS = {
     await is('one button, with its time', `${text('[data-do="start"]')} === 'Measure Belts, 4 min' && document.querySelectorAll('.go').length === 1`);
     await browser.press('.values summary');
     await step('values');
-    await is('the values of the test are there for who wants them', `/Last frequency, Hz\\s*135/.test(${text('.values')}) && /from \\[resonance_tester\\]/.test(${text('.values')})`);
+    await is('the values of the test are there for who wants them', `document.querySelector('.values [name="max_freq"]').value === '135' && /from \\[resonance_tester\\]/.test(${text('.values')})`);
     await browser.press('[data-do="start"]');
     await becomes('the test runs', `${STATE}.printer.run?.step === 'measuring'`);
     await step('running');
@@ -132,7 +132,7 @@ export const JOURNEYS = {
     }
     await browser.press('[data-do="table"]');
     await step('table');
-    await is('the values of the graph are a table', `document.querySelectorAll('.table table').length === 2 && /58\\.4 Hz/.test(${text('.table')}) && !${shown(MAIN)}`);
+    await is('the values of the graph are a table', `document.querySelectorAll('.table table').length === 3 && /Values used for this test/.test(${text('.table')}) && /58\\.4 Hz/.test(${text('.table')}) && !${shown(MAIN)}`);
     await browser.press('[data-do="table"]');
     for (const [stop, plate] of [['sensor', 'sensor'], ['belts', 'belts'], ['x', 'spectrum'], ['hold', 'held'], ['motors', 'motors']]) {
       await browser.press(`[data-stop="${stop}"]`);
@@ -205,6 +205,27 @@ export const JOURNEYS = {
     await becomes('the test starts with these values', `${STATE}.printer.run?.slot === 'hold'`);
     const { test } = printer.running;
     if (test.kind !== 'static_frequency' || test.axis !== 'y' || test.frequency !== 58.4 || test.seconds !== 30) throw new Error(`wrong test: ${JSON.stringify(test)}`);
+  },
+
+  /** The values of a test can be changed: the program accepts them or says which one it refuses */
+  async printer_values({ browser, printer, open, step, is, becomes }) {
+    printer.next = { events: [{ event: 'status', step: 'reading' }, { event: 'error', code: 'invalid_parameter', values: { name: 'max_freq' } }], pauseAfter: Infinity, dies: false, refused: null };
+    await open('#stop=belts');
+    await browser.press('.values summary');
+    const type = (name, value) => browser.evaluate(`(() => { const field = document.querySelector('.values [name="${name}"]'); field.value = '${value}'; field.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    await type('max_freq', '9000');
+    await type('place', '100, 120, 30');
+    await type('hz_per_sec', 'fast');
+    await becomes('a changed value is marked, with the proposed one beside it', `/changed/.test(${text('.values summary')}) && /proposed: 135/.test(${text('.values')}) && document.querySelectorAll('.values [data-changed]').length === 2`);
+    await step('changed');
+    await is('what is not a number is not kept', `document.querySelector('.values [name="hz_per_sec"]').value === '1'`);
+    await browser.press('[data-do="start"]');
+    await becomes('the program refuses, and the page says it beside the value', `/A value of the test is not accepted/.test(${text('.values .refused')})`);
+    await step('refused');
+    const { test } = printer.lastRun;
+    if (test.max_freq !== 9000 || test.place.join() !== '100,120,30' || test.hz_per_sec !== 1) throw new Error(`wrong test: ${JSON.stringify(test)}`);
+    await browser.press('[data-do="proposed-values"]');
+    await is('one button goes back to the proposed values', `document.querySelector('.values [name="max_freq"]').value === '135' && !/changed/.test(${text('.values summary')})`);
   },
 
   /** What keeps a test from starting is said where the button was */

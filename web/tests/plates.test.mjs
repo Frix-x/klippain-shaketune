@@ -131,14 +131,14 @@ test('a result without the fields that came later is still drawn, with its value
 test('the values beside a graph and behind it are the ones of the result', () => {
   const factsOf = (slot) => Object.fromEntries(MEASUREMENTS[slot].facts(results[slot]).map((fact) => [fact.label, fact.value]));
   assert.deepEqual(factsOf('y'), { Resonance: '35.6 Hz', 'Damping ratio': '0.082', 'Advised input shaper': 'MZV 35.6 Hz', 'Highest acceleration': '3,700 mm/s²' });
-  assert.equal(factsOf('belts')['Belts score'], '94 · excellent');
+  assert.equal(factsOf('belts')['Belts score'], '94% · excellent');
   assert.deepEqual([factsOf('sensor')['axes_map found'], factsOf('sensor')['In the configuration']], ['-z, y, x', 'x,y,z']);
   assert.equal(factsOf('motors')['Motors alike'], '99%');
   assert.equal(factsOf('hold')['Held frequency'], '25.0 Hz');
   const [peaks, shapers] = MEASUREMENTS.y.tables(results.y);
   assert.deepEqual(peaks.rows.map((row) => row[0]), ['35.6 Hz', '58.4 Hz']);
-  assert.deepEqual([shapers.rows.length, shapers.rows[1]], [5, ['MZV 35.6 Hz', '0.1%', '0.161', '3,700']]);
-  assert.deepEqual(SLOTS.map((slot) => MEASUREMENTS[slot].headline(results[slot])), ['-z, y, x', '94', '50.9 Hz', '35.6 Hz', '99%', '25 Hz']);
+  assert.deepEqual([shapers.rows.length, shapers.rows[1]], [5, ['MZV 35.6 Hz', '0.1%', '0.161 mm', '3,700 mm/s²']]);
+  assert.deepEqual(SLOTS.map((slot) => MEASUREMENTS[slot].headline(results[slot])), ['-z, y, x', '94%', '50.9 Hz', '35.6 Hz', '99%', '25 Hz']);
 });
 
 test('a drawn curve goes through every measured point, and adds no peak between two of them', () => {

@@ -260,6 +260,39 @@
   color: var(--muted);
 }
 .values dd {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.values input {
+  width: 104px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: var(--well);
+  box-shadow: inset 0 0 0 1px var(--control);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.values [data-changed] input {
+  box-shadow: inset 0 0 0 1px var(--cream);
+}
+.values .refused {
+  color: var(--yellow);
+}
+.values mark {
+  margin: 0 auto 0 8px;
+  padding: 1px 7px;
+  border-radius: 9px;
+  background: var(--cream);
+  color: var(--ink);
+  font-size: var(--text-small);
+  font-weight: 580;
+}
+.values .btn {
+  margin-top: 8px;
+}
+.values dd {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
