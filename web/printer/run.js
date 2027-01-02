@@ -46,6 +46,7 @@
  * @typedef {object} Run
  * @property {string | null} id null until the start is accepted
  * @property {Slot | null} slot the test that runs. Null when the program only puts the printer back
+ * @property {import('./source.js').Test | null} test the values of the test
  * @property {{type: string, value?: unknown} | null} subject what is measured now: an axis, a belt, a speed
  * @property {Live | null} live the last frame, when the page asked for them
  * @property {Failure | null} failure why the program failed. It still runs until its end is told
@@ -71,12 +72,14 @@
 /**
  * @param {Slot | null} slot
  * @param {string | null} [id]
+ * @param {import('./source.js').Test | null} [test]
  * @returns {Run}
  */
-export function startRun(slot, id = null) {
+export function startRun(slot, id = null, test = null) {
   return {
     id,
     slot,
+    test,
     step: 'starting',
     seconds: null,
     stopSeconds: null,
@@ -140,9 +143,9 @@ export function applyEvent(run, event, now) {
  */
 function nextLive(live, frame) {
   const isNext = live !== null && live.now.measurement !== frame.measurement;
-  // The first belt stays on the graph while the second one is measured. Any other measurement starts a new graph
+  // The first belt stays on the graph while the second one is measured. Any other measurement starts a new curve
   const before = isNext ? (frame.subject?.type === 'belt' ? live.now : null) : (live?.before ?? null);
-  const highest = frame.psd.reduce((most, value) => Math.max(most, value), isNext && !before ? 0 : (live?.highest ?? 0));
+  const highest = frame.psd.reduce((most, value) => Math.max(most, value), live?.highest ?? 0);
   return { now: frame, before, highest };
 }
 
@@ -166,4 +169,15 @@ export function progress(run, now) {
   const elapsed = (now - run.helloAt) / 1000;
   const left = Math.max(0, run.seconds - elapsed);
   return { part: Math.min(1, elapsed / run.seconds), left };
+}
+
+/**
+ * The frequency that a sweep shakes at now: its first frequency, and its pace for the time recorded so far. Null for
+ * a test that is not a sweep
+ * @param {Run} run
+ */
+export function excitedNow({ live, test }) {
+  const first = test?.min_freq;
+  const pace = test?.hz_per_sec;
+  return live && typeof first === 'number' && typeof pace === 'number' ? first + pace * live.now.seconds : null;
 }

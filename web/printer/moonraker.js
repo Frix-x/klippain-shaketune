@@ -86,7 +86,7 @@ export function blockedBy(printer) {
  * @param {number} now clock of the page, in ms
  */
 export function runOf(program, now) {
-  let run = startRun(program.test ? slotOfTest(program.test) : null, program.run);
+  let run = startRun(program.test ? slotOfTest(program.test) : null, program.run, program.test);
   for (const event of [program.hello, program.status, program.measurement, program.result, program.error]) {
     if (event) run = applyEvent(run, event, now).run;
   }
@@ -358,11 +358,11 @@ export function createMoonraker(network) {
    * Start a program of the component, which answers with the identifier of its run or refuses with a code
    * @param {string} method
    * @param {Slot | null} slot
-   * @param {object} [params]
+   * @param {{test: import('./source.js').Test}} [params]
    */
   function startProgram(method, slot, params) {
     if (holder.state().run) return;
-    holder.set({ run: startRun(slot), lastEnd: null, failure: null });
+    holder.set({ run: startRun(slot, null, params?.test), lastEnd: null, failure: null });
     call(method, params).then(
       (answer) => {
         const run = holder.state().run;

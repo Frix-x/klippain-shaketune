@@ -5,11 +5,12 @@ import { SCALES } from '../app/view.js';
 import { live } from '../graphs/plates/live.js';
 import { moves } from '../graphs/plates/moves.js';
 import { MEASUREMENTS } from '../measurements/index.js';
+import { excitedNow } from '../printer/run.js';
 import { itemsOf } from '../review/signs.js';
 import { dateTime, hasText, t } from '../text.js';
 import './figure.js';
 import { itemTitle } from './left.js';
-import { excitedNow, runStrip } from './running.js';
+import { runStrip } from './running.js';
 import { signIcon } from './signs.js';
 
 /** @typedef {import('../app/store.js').State} State */
@@ -73,7 +74,7 @@ function header({ printer, view, docs }, actions) {
   `;
 }
 
-/** The graphs of the same axis read and zoom together */
+/** The graphs that read the same thing share their reading line */
 function shareCursor(/** @type {CustomEvent} */ event) {
   const source = /** @type {any} */ (event.target);
   const stage = /** @type {HTMLElement} */ (event.currentTarget);
@@ -119,9 +120,10 @@ function tables(measurement, result, proposed) {
  * @param {Measurement} measurement
  * @param {any} result
  */
-function graphs({ view, printer }, actions, measurement, result) {
+function graphs({ view, printer, kept }, actions, measurement, result) {
   const variant = measurement.variants.find((id) => id === view.variant) ?? measurement.variants[0] ?? null;
   const zoomOf = (/** @type {import('../graphs/plate.js').Plate} */ plate) => (plate.axis === measurement.main.axis ? view.zoom : null);
+  const keptOn = (/** @type {import('../graphs/plate.js').Plate} */ plate) => (kept !== null && plate.axis === kept.axis ? kept.place : null);
   const { drawer } = measurement;
   return html`
     ${measurement.variants.length > 1 || measurement.hasScale
@@ -142,6 +144,7 @@ function graphs({ view, printer }, actions, measurement, result) {
             .plate=${measurement.main}
             .result=${result}
             .options=${{ scale: view.scale, variant, zoom: view.zoom }}
+            .kept=${keptOn(measurement.main)}
           ></st-figure>`}
       <dl class="facts">
         ${measurement.facts(result).map((fact) => html`<div><dt>${fact.label}</dt><dd>${fact.value}</dd></div>`)}
@@ -163,6 +166,7 @@ function graphs({ view, printer }, actions, measurement, result) {
                   .plate=${drawer.plate}
                   .result=${result}
                   .options=${{ zoom: zoomOf(drawer.plate), extra: drawer.prepare ? actions.prepared(result, drawer.prepare) : null }}
+                  .kept=${keptOn(drawer.plate)}
                 ></st-figure>`
               : nothing}
           </div>
@@ -176,13 +180,17 @@ function graphs({ view, printer }, actions, measurement, result) {
  * @param {Actions} actions
  */
 export function stage(state, actions) {
+  const keep = (/** @type {CustomEvent} */ event) => {
+    const { axis } = /** @type {any} */ (event.target).plate;
+    actions.keep(event.detail === null ? null : { axis, place: event.detail });
+  };
   const { printer, view } = state;
   const measured = printer.results[view.stop];
   const measurement = MEASUREMENTS[view.stop];
   // The test of the centre that runs is shown above what was measured before, which stays to compare
   const run = printer.run?.slot === view.stop ? printer.run : null;
   return html`
-    <main id="stage" data-stop=${view.stop} @st-cursor=${shareCursor} @st-zoom=${(/** @type {CustomEvent} */ event) => actions.setZoom(event.detail)}>
+    <main id="stage" data-stop=${view.stop} @st-cursor=${shareCursor} @st-keep=${keep} @st-zoom=${(/** @type {CustomEvent} */ event) => actions.setZoom(event.detail)}>
       ${header(state, actions)}
       ${run ? runStrip(run) : nothing}
       ${run?.live
@@ -192,7 +200,7 @@ export function stage(state, actions) {
             aria-label=${t('stage.live')}
             .plate=${live}
             .result=${run.live}
-            .options=${{ extra: excitedNow(run, printer.proposals[view.stop]?.test) }}
+            .options=${{ extra: excitedNow(run) }}
           ></st-figure>`
         : measured
           ? graphs(state, actions, measurement, measured.result)

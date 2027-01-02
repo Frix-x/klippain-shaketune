@@ -14,6 +14,8 @@ class Figure extends HTMLElement {
   #options = {};
   /** @type {number | null} */
   #cursor = null;
+  /** @type {number | null} */
+  #kept = null;
   /** @type {import('../graphs/plate.js').Drawn | null} */
   drawn = null;
   #canvas = document.createElement('canvas');
@@ -46,10 +48,12 @@ class Figure extends HTMLElement {
   connectedCallback() {
     if (!this.#canvas.isConnected) this.append(this.#canvas);
     this.#observer.observe(this);
+    document.fonts.addEventListener('loadingdone', this.#fontsCame);
   }
 
   disconnectedCallback() {
     this.#observer.disconnect();
+    document.fonts.removeEventListener('loadingdone', this.#fontsCame);
     cancelAnimationFrame(this.#waiting);
     this.#waiting = 0;
   }
@@ -79,6 +83,15 @@ class Figure extends HTMLElement {
     this.#schedule();
   }
 
+  /** The place that a click kept: the reading line stays there until it is null again */
+  set kept(/** @type {number | null} */ place) {
+    this.#kept = place;
+    this.cursor = place;
+  }
+
+  /** A word that was drawn before its font was there is drawn again */
+  #fontsCame = () => this.#schedule();
+
   #schedule() {
     this.#waiting ||= requestAnimationFrame(() => this.#draw());
   }
@@ -106,17 +119,18 @@ class Figure extends HTMLElement {
     }
   }
 
-  /** The place on the horizontal axis of a pixel of the page, inside the visible range */
-  #placeAt(/** @type {number} */ clientX) {
+  /** The place that a pixel of the page reads: on the horizontal axis, or the one of the nearest point of a curve */
+  #placeAt(/** @type {number} */ clientX, /** @type {number} */ clientY = 0) {
     const axis = this.drawn?.axis;
-    if (!axis) return null;
-    const pixel = clientX - this.getBoundingClientRect().left;
+    const box = this.getBoundingClientRect();
+    if (!axis) return this.drawn?.pick?.(clientX - box.left, clientY - box.top) ?? null;
+    const pixel = clientX - box.left;
     const place = axis.min + ((pixel - axis.left) / (axis.right - axis.left)) * (axis.max - axis.min);
     return Math.min(axis.max, Math.max(axis.min, place));
   }
 
   #read(/** @type {number | null} */ place) {
-    this.dispatchEvent(new CustomEvent('st-cursor', { detail: place, bubbles: true }));
+    if (this.#kept === null) this.dispatchEvent(new CustomEvent('st-cursor', { detail: place, bubbles: true }));
   }
 
   /** Ask for another visible range. A range as wide as the axis is no zoom */
@@ -141,12 +155,13 @@ class Figure extends HTMLElement {
   }
 
   #press = (/** @type {PointerEvent} */ event) => {
-    if (!this.drawn?.axis) return;
+    if (!this.drawn?.axis && !this.drawn?.pick) return;
     this.setPointerCapture(event.pointerId);
     if (event.pointerType !== 'touch') {
       this.#dragFrom = event.clientX - this.getBoundingClientRect().left;
       return;
     }
+    if (!this.drawn.axis) return this.#read(this.#placeAt(event.clientX, event.clientY));
     this.#touches.set(event.pointerId, event.clientX);
     const [first, second] = [...this.#touches.values()];
     this.#pinch = second === undefined ? null : { distance: Math.abs(first - second), range: [this.drawn.axis.min, this.drawn.axis.max] };
@@ -158,14 +173,14 @@ class Figure extends HTMLElement {
       if (!this.#touches.has(event.pointerId)) return;
       this.#touches.set(event.pointerId, event.clientX);
       const [first, second] = [...this.#touches.values()];
-      if (!this.#pinch) return this.#read(this.#placeAt(event.clientX));
+      if (!this.#pinch) return this.#read(this.#placeAt(event.clientX, event.clientY));
       const [from, to] = this.#pinch.range;
       const factor = this.#pinch.distance / Math.max(SMALLEST_DRAG, Math.abs(first - second));
       const middle = (from + to) / 2;
       return this.#zoomTo([middle - ((to - from) / 2) * factor, middle + ((to - from) / 2) * factor]);
     }
-    this.#read(this.#placeAt(event.clientX));
-    if (this.#dragFrom !== null) {
+    this.#read(this.#placeAt(event.clientX, event.clientY));
+    if (this.#dragFrom !== null && this.drawn?.axis) {
       this.#dragTo = event.clientX - this.getBoundingClientRect().left;
       this.#schedule();
     }
@@ -176,6 +191,11 @@ class Figure extends HTMLElement {
     this.#pinch = null;
     const [from, to] = [this.#dragFrom, this.#dragTo];
     this.#dragFrom = this.#dragTo = null;
+    // A press without a drag keeps the reading line there, or lets it go
+    if (from !== null && (to === null || Math.abs(to - from) < SMALLEST_DRAG)) {
+      const detail = this.#kept === null ? this.#placeAt(event.clientX, event.clientY) : null;
+      this.dispatchEvent(new CustomEvent('st-keep', { detail, bubbles: true }));
+    }
     if (from === null || to === null) return;
     this.#schedule();
     const left = this.getBoundingClientRect().left;

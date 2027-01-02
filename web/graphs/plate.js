@@ -21,7 +21,9 @@ import { writeFree } from './plot.js';
  * What a plate says of what it drew, for the hand that reads and zooms it
  * @typedef {object} Drawn
  * @property {{min: number, max: number, full: [number, number], left: number, right: number} | null} axis the
- *   horizontal axis: its visible part, its whole range, and its place in pixels. Null when it cannot be read or zoomed
+ *   horizontal axis: its visible part, its whole range, and its place in pixels. Null when it cannot be zoomed
+ * @property {(x: number, y: number) => number | null} [pick] for a graph without such an axis: what a point of the
+ *   graph reads, in the unit of the reading line that it shares
  */
 
 /**

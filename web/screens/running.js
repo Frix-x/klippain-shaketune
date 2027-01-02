@@ -16,18 +16,6 @@ function measuredNow({ subject }) {
   return t('step.measuring');
 }
 
-/**
- * The frequency that a sweep shakes at now: its first frequency, and its pace for the time recorded so far. Null for
- * a test that is not a sweep, or whose values the page did not see
- * @param {import('../printer/run.js').Run} run
- * @param {import('../printer/source.js').Test | undefined} test
- */
-export function excitedNow(run, test) {
-  const first = test?.min_freq;
-  const pace = test?.hz_per_sec;
-  return run.live && typeof first === 'number' && typeof pace === 'number' ? first + pace * run.live.now.seconds : null;
-}
-
 /** @param {import('../printer/run.js').Run} run */
 export function runStrip(run) {
   const state = progress(run, performance.now());

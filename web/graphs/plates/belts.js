@@ -104,7 +104,7 @@ function drawDifference(plot, [first, second], highest) {
 /** @type {import('../plate.js').Plate} */
 export const beltsCross = {
   id: 'belts_cross',
-  axis: null,
+  axis: 'frequency',
   draw(context, box, result, options) {
     const { data } = result;
     const { palette } = options;
@@ -160,7 +160,29 @@ export const beltsCross = {
       context.fill();
       writeFree(plot, `${freq.toFixed(1)} ${t('graph.hz')}`, x - 9, y - 7, { align: 'right', colour: palette.text, weight: 560, halo: true });
     }
+    // The frequency that the graph above reads, on this one
+    const frequencyAt = (/** @type {number} */ index) => data.freqs.start + index * data.freqs.step;
+    const read = options.cursor;
+    if (read !== null && read !== undefined) {
+      const index = Math.max(0, Math.min(first.curve.values.length - 1, Math.round((read - data.freqs.start) / data.freqs.step)));
+      const [x, y] = [toX(plot, first.curve.values[index]), toY(plot, second.curve.values[index])];
+      context.beginPath();
+      context.arc(x, y, 6, 0, 2 * Math.PI);
+      context.strokeStyle = palette.text;
+      context.lineWidth = LINE.strong;
+      context.stroke();
+      writeFree(plot, `${frequencyAt(index).toFixed(1)} ${t('graph.hz')}`, x + 11, y + 4, { colour: palette.text, weight: 640, needed: true });
+    }
+    // The point of the curve that is the nearest to the hand gives its frequency
+    const pick = (/** @type {number} */ x, /** @type {number} */ y) => {
+      let [nearest, least] = [0, Infinity];
+      Array.from(first.curve.values, (value, index) => {
+        const distance = (toX(plot, value) - x) ** 2 + (toY(plot, second.curve.values[index]) - y) ** 2;
+        if (distance < least) [nearest, least] = [index, distance];
+      });
+      return frequencyAt(nearest);
+    };
     if (zone) writeFree(plot, t('graph.accepted_zone'), plot.left + 10, plot.top + 16, { colour: palette.faint });
-    return { axis: null };
+    return { axis: null, pick };
   },
 };

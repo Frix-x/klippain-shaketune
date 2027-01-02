@@ -65,9 +65,10 @@ export function createActions({ store, core, createSource, readText, history }) 
    * @param {'pushState' | 'replaceState'} how a new step of the history, or the same one
    */
   function show(changes, how) {
-    const view = { ...store.get().view, ...changes };
+    const before = store.get();
+    const view = { ...before.view, ...changes };
     history[how](null, '', formatView(view));
-    store.set({ view });
+    store.set({ view, kept: view.stop !== before.view.stop ? null : before.kept });
     readDocs();
   }
 
@@ -76,7 +77,7 @@ export function createActions({ store, core, createSource, readText, history }) 
     readAddress(/** @type {string} */ hash) {
       const previous = store.get().view;
       const view = parseView(hash);
-      store.set({ view });
+      store.set({ view, kept: null });
       if (!source || view.demo !== previous.demo) useSource(createSource(view.demo));
       readDocs();
     },
@@ -109,6 +110,8 @@ export function createActions({ store, core, createSource, readText, history }) 
     setVariant: (variant) => show({ variant, zoom: null }, 'replaceState'),
     /** @param {View['zoom']} zoom */
     setZoom: (zoom) => show({ zoom }, 'replaceState'),
+    /** @param {import('./store.js').State['kept']} kept */
+    keep: (kept) => store.set({ kept }),
     /** @param {string | null} demo */
     chooseDemo(demo) {
       show({ ...DEFAULT_VIEW, demo }, 'pushState');

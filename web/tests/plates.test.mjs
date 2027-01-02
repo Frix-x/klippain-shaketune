@@ -90,7 +90,16 @@ test('a test that runs is drawn on the axes of its result, also from a frame tha
 test('the graphs of one test share their axis, so that they zoom and read together', () => {
   assert.equal(MEASUREMENTS.y.drawer.plate.axis, MEASUREMENTS.y.main.axis);
   assert.equal(MEASUREMENTS.motors.drawer.plate.axis, MEASUREMENTS.motors.main.axis);
-  assert.equal(MEASUREMENTS.belts.drawer.plate.axis, null);
+  // One belt against the other has no axis of frequencies, and still reads them: at the point of the curve
+  const cross = MEASUREMENTS.belts.drawer.plate;
+  assert.equal(cross.axis, MEASUREMENTS.belts.main.axis);
+  const read = draw(cross, results.belts, { cursor: 51.7 });
+  assert.ok(read.words.includes('51.7 Hz') && read.drawn.axis === null);
+  const { psd } = results.belts.data.belts[0];
+  const highest = psd.indexOf(Math.max(...psd));
+  const frequency = highest * results.belts.data.freqs.step;
+  // The highest point of both belts is at the top right of the graph
+  assert.ok(Math.abs(read.drawn.pick(BOX.width - 30, 40) - frequency) < 3, `${read.drawn.pick(BOX.width - 30, 40)} is not near ${frequency}`);
   assert.deepEqual(visibleRange([0, 200], [20, 80]), { min: 20, max: 80 });
   assert.deepEqual(visibleRange([0, 200], [150, 900]), { min: 150, max: 200 });
   assert.deepEqual(visibleRange([0, 200], [300, 400]), { min: 0, max: 200 });

@@ -54,6 +54,8 @@
 
   "measure.start": "Measure {name}, {time}",
   "measure.again": "Measure {name} again, {time}",
+  "measure.start_changed": "Measure {name}",
+  "measure.again_changed": "Measure {name} again",
   "goal.sensor.name": "Set the sensor axes",
   "goal.sensor.gives": "Right names for X, Y and Z",
   "goal.belts.name": "Match the belts",

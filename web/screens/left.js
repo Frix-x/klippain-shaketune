@@ -187,10 +187,13 @@ function startOf(state, actions, slot) {
     const frequency = Number(chosen.get('frequency'));
     actions.start(slot, chosen.has('frequency') ? { axis: chosen.get('axis'), frequency } : undefined);
   };
+  // The time is the one of the proposed values. The program says the one of the changed values when it starts
+  const isChanged = Object.keys(state.changes[slot] ?? {}).length > 0;
+  const sentence = printer.results[slot] ? (isChanged ? 'measure.again_changed' : 'measure.again') : isChanged ? 'measure.start_changed' : 'measure.start';
   return html`
     <form @submit=${start}>
       ${slot === 'hold' && proposal?.test ? heldChoices(proposal.test, printer.results) : nothing}
-      <button class="go wide" data-do="start" data-slot=${slot}>${t(printer.results[slot] ? 'measure.again' : 'measure.start', values)}</button>
+      <button class="go wide" data-do="start" data-slot=${slot}>${t(sentence, values)}</button>
     </form>
     ${proposal ? testValues(state, actions, slot, proposal) : nothing}
   `;
@@ -226,8 +229,9 @@ function heldChoices(test, results) {
  * @param {State} state
  * @param {Actions} actions
  * @param {Slot} slot
+ * @param {boolean} isNamed for a goal with several measurements
  */
-function measurement(state, actions, slot) {
+function measurement(state, actions, slot, isNamed) {
   const { printer, docs } = state;
   const measured = printer.results[slot];
   const definition = MEASUREMENTS[slot];
@@ -235,6 +239,7 @@ function measurement(state, actions, slot) {
   const advice = measured && definition.advice(measured.result, definition.prepareAdvice ? actions.prepared(measured.result, definition.prepareAdvice) : null);
   return html`
     <div class="measurement" data-slot=${slot}>
+      ${isNamed ? html`<h3>${t(`slot.${slot}.name`)}</h3>` : nothing}
       ${measured
         ? html`${openItemsOf(slot, printer.results).map((item) => html`<p class="found">${signIcon(item.sign)}<span>${itemSentence(item, docs)}</span></p>`)}
             <p class="advice">${advice?.words}</p>
@@ -266,7 +271,7 @@ function goals(state, actions) {
         ${isOpen
           ? html`<div class="inside">
               ${refusal && slots.length && !slots.some((slot) => slot === printer.run?.slot) ? html`<p class="refusal" data-refusal><b>${refusal.what}</b> ${refusal.todo}</p>` : nothing}
-              ${slots.length ? slots.map((slot) => measurement(state, actions, slot)) : html`<p class="advice">${t('goal.unicorns.needs')}</p>`}
+              ${slots.length ? slots.map((slot) => measurement(state, actions, slot, slots.length > 1)) : html`<p class="advice">${t('goal.unicorns.needs')}</p>`}
               ${slots.length && !refusal ? html`<p class="soft">${t('measure.warning')}</p>` : nothing}
             </div>`
           : nothing}
@@ -289,7 +294,7 @@ function tool(state, actions) {
       <h2 id="measure-title">${t(`slot.${view.stop}.name`)}</h2>
       <p class="purpose">${t(`slot.${view.stop}.purpose`)}</p>
       ${refusal ? html`<p class="refusal" data-refusal><b>${refusal.what}</b> ${refusal.todo}</p>` : nothing}
-      ${measurement(state, actions, view.stop)}
+      ${measurement(state, actions, view.stop, false)}
     </section>
   `;
 }

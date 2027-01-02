@@ -135,9 +135,35 @@ export const JOURNEYS = {
     await is('the values of the graph are a table', `document.querySelectorAll('.table table').length === 3 && /Values used for this test/.test(${text('.table')}) && /58\\.4 Hz/.test(${text('.table')}) && !${shown(MAIN)}`);
     await browser.press('[data-do="table"]');
     for (const [stop, plate] of [['sensor', 'sensor'], ['belts', 'belts'], ['x', 'spectrum'], ['hold', 'held'], ['motors', 'motors']]) {
-      await browser.press(`[data-stop="${stop}"]`);
+      await browser.press(`#rail [data-stop="${stop}"]`);
       await becomes(`the graph of ${stop} is drawn`, figure(plate));
       await step(stop);
+      if (stop !== 'belts' || phone) continue;
+      // The two graphs of the belts read the same frequency, whichever one is under the hand
+      const cursors = `[...document.querySelectorAll('#stage st-figure')].map((one) => one.cursor)`;
+      if (!(await browser.evaluate(`${STATE}.view.drawer`))) await browser.press('[data-do="drawer"]');
+      await browser.hover(MAIN, 0.3);
+      await becomes('the frequency read above is shown on one belt against the other', `${cursors}.length === 2 && ${cursors}[0] > 20 && ${cursors}[0] === ${cursors}[1]`);
+      const above = await browser.evaluate(`${cursors}[0]`);
+      await browser.hover('.panel st-figure', 0.8);
+      await becomes('and a point read below is shown above', `${cursors}[0] === ${cursors}[1] && ${cursors}[0] !== ${above}`);
+      await browser.press('.panel st-figure');
+      const kept = await browser.evaluate(`${cursors}[0]`);
+      await browser.hover(MAIN, 0.6);
+      await is('a click keeps the reading line', `${cursors}[0] === ${kept} && ${cursors}[1] === ${kept}`);
+      await step('belts-kept');
+      await browser.press('[data-do="drawer"]');
+      await browser.press('[data-do="drawer"]');
+      await becomes('a graph that opens shows the line that was kept', `${cursors}.length === 2 && ${cursors}[0] === ${kept} && ${cursors}[1] === ${kept}`);
+      await browser.press('#rail [data-stop="sensor"]');
+      await browser.press('#rail [data-stop="belts"]');
+      await becomes('another measurement lets it go', `${STATE}.kept === null && !${cursors}.includes(${kept})`);
+      await browser.press('.panel st-figure');
+      await becomes('a click keeps it again', `${STATE}.kept !== null`);
+      await browser.key('Escape');
+      await browser.hover(MAIN, 0.6);
+      await becomes('until Escape', `${cursors}[0] !== ${kept} && ${cursors}[0] === ${cursors}[1]`);
+      await browser.press('[data-do="drawer"]');
     }
     await browser.press('[data-choice="frequencies"]');
     await step('motors-frequencies');
@@ -217,6 +243,7 @@ export const JOURNEYS = {
     await type('place', '100, 120, 30');
     await type('hz_per_sec', 'fast');
     await becomes('a changed value is marked, with the proposed one beside it', `/changed/.test(${text('.values summary')}) && /proposed: 135/.test(${text('.values')}) && document.querySelectorAll('.values [data-changed]').length === 2`);
+    await is('the button does not say the time of other values', `${text('[data-do="start"]')} === 'Measure Belts'`);
     await step('changed');
     await is('what is not a number is not kept', `document.querySelector('.values [name="hz_per_sec"]').value === '1'`);
     await browser.press('[data-do="start"]');

@@ -110,7 +110,7 @@ export function createDemo(demoCase, fetchJson) {
     /** @type {[string, {type: string, value: string}, number[]][]} */
     const curves = data.kind === 'belts' ? data.belts.map((/** @type {any} */ belt) => [`belt_${belt.belt}`, { type: 'belt', value: belt.belt }, belt.psd]) : data.kind === 'input_shaper' ? [[`axis_${data.subject.value}`, data.subject, data.psd_sum]] : [];
     if (closed || !holder.state().run) return;
-    const sweep = holder.state().proposals[slot]?.test;
+    const sweep = holder.state().run?.test;
     const frames = curves.flatMap(([measurement, subject, psd], index) =>
       Array.from({ length: FRAMES }, (_, step) => {
         const reached = ((step + 1) / FRAMES) * psd.length * 0.7;
@@ -133,7 +133,7 @@ export function createDemo(demoCase, fetchJson) {
   return {
     state: holder.state,
     listen: holder.listen,
-    start(slot) {
+    start(slot, changes) {
       if (holder.state().run) return;
       const subjects = MEASUREMENTS[slot];
       const [from, to] = MEASURING;
@@ -141,7 +141,8 @@ export function createDemo(demoCase, fetchJson) {
         const event = { event: 'measurement', subject, index: index + 1, count: subjects.length };
         return /** @type {[number, ProgramEvent]} */ ([from + ((to - from) * index) / subjects.length, event]);
       });
-      holder.set({ run: startRun(slot, 'demo'), lastEnd: null });
+      const proposed = holder.state().proposals[slot]?.test;
+      holder.set({ run: startRun(slot, 'demo', proposed && { ...proposed, ...changes }), lastEnd: null });
       schedule([...BEFORE, ...measurements, ...AFTER]);
       playFrames(slot, from, to);
     },

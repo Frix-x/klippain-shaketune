@@ -37,7 +37,7 @@ function createSource(demo) {
 
 async function start() {
   setSentences(await (await read(SENTENCES_FILE)).json());
-  const store = createStore({ view: parseView(location.hash), printer: emptyState(), docs: {}, closedEnd: null, changes: {} });
+  const store = createStore({ view: parseView(location.hash), printer: emptyState(), docs: {}, closedEnd: null, changes: {}, kept: null });
   const actions = createActions({
     store,
     core: createPageCore(),
@@ -73,7 +73,10 @@ async function start() {
   addEventListener('resize', () => frame.place(false));
   document.addEventListener('visibilitychange', schedule);
   addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && store.get().view.doc !== null) actions.openDoc(null);
+    if (event.key !== 'Escape') return;
+    // Escape first lets go a reading line that a click kept, then closes the page of the documentation
+    if (store.get().kept !== null) actions.keep(null);
+    else if (store.get().view.doc !== null) actions.openDoc(null);
   });
   setInterval(() => store.get().printer.run && schedule(), CLOCK_MS);
   new ResizeObserver(() => frame.place(false)).observe(root);

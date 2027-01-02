@@ -80,6 +80,9 @@
   padding-top: 10px;
   border-top: 1px solid var(--line);
 }
+.measurement h3 {
+  font-size: var(--text-note);
+}
 .found {
   display: flex;
   gap: 8px;
